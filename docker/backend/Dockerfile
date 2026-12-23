@@ -38,10 +38,11 @@ WORKDIR /var/www/html
 
 # Development stage (bind-mounted source code; stays root in dev for Windows/WSL2 bind-mount writability)
 FROM base AS dev
+COPY docker/backend/php-dev.ini /usr/local/etc/php/conf.d/99-keiro-dev.ini
 EXPOSE 8000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
     CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
 
 # Production stage (self-contained, optimized)
 FROM base AS prod

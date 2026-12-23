@@ -35,6 +35,7 @@ services:
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
+      PHP_CLI_SERVER_WORKERS: 4
       DB_CONNECTION: pgsql
       DB_HOST: db
       DB_PORT: 5432
@@ -43,9 +44,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-keiro_local_secret}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1"]
-      interval: 10s
+      interval: 30s
       timeout: 5s
-      retries: 10
+      retries: 5
 
   frontend:
     build:
@@ -59,12 +60,13 @@ services:
       - ./frontend:/app
       - keiro_frontend_node_modules:/app/node_modules
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
+      - "${FRONTEND_PORT:-5176}:5173"
     depends_on:
       backend:
         condition: service_healthy
     environment:
       VITE_API_BASE_URL: http://localhost:${BACKEND_PORT:-8001}/api/v1
+      CHOKIDAR_USEPOLLING: "true"
 
 volumes:
   keiro_pgdata:
