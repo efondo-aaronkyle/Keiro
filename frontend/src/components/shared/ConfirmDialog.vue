@@ -47,13 +47,14 @@ function handleConfirm(): void {
       </DialogHeader>
 
       <DialogFooter class="gap-2 sm:gap-2">
-        <Button type="button" variant="outline" size="sm" @click="emit('update:open', false)">
+        <Button type="button" variant="outline" size="sm" class="cursor-pointer" @click="emit('update:open', false)">
           {{ cancelLabel }}
         </Button>
         <Button
           type="button"
           :variant="destructive ? 'destructive' : 'default'"
           size="sm"
+          class="cursor-pointer"
           @click="handleConfirm"
         >
           {{ confirmLabel }}

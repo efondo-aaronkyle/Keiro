@@ -27,12 +27,14 @@ const props = withDefaults(
     columns: ColumnDef<TData, unknown>[]
     data: TData[]
     getRowId?: (row: TData, index: number) => string
+    exitingRowId?: string | null
     searchPlaceholder?: string
     itemLabel?: string
     pageSize?: number
   }>(),
   {
     getRowId: undefined,
+    exitingRowId: null,
     searchPlaceholder: 'Filter records...',
     itemLabel: 'record',
     pageSize: 10,
@@ -152,8 +154,17 @@ const rangeSummary = computed<string>(() => {
         </TableRow>
       </TableHeader>
 
-      <TableBody v-auto-animate>
-        <TableRow v-for="row in table.getRowModel().rows" :key="row.id">
+      <TableBody>
+        <TableRow
+          v-for="row in table.getRowModel().rows"
+          :key="row.id"
+          class="transition-all duration-200 ease-out"
+          :class="
+            exitingRowId === row.id
+              ? 'opacity-0 -translate-x-2 bg-destructive/10 pointer-events-none'
+              : 'opacity-100 translate-x-0'
+          "
+        >
           <TableCell v-for="cell in row.getVisibleCells()" :key="cell.id" class="text-center">
             <FlexRender :render="cell.column.columnDef.cell" :props="cell.getContext()" />
           </TableCell>
