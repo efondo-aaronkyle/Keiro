@@ -33,15 +33,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      APP_ENV: local
-      APP_DEBUG: "true"
       PHP_CLI_SERVER_WORKERS: 4
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-keiro}
-      DB_USERNAME: ${DB_USERNAME:-keiro}
-      DB_PASSWORD: ${DB_PASSWORD:-keiro_local_secret}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1"]
       interval: 30s
