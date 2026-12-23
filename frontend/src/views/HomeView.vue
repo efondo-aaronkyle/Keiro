@@ -62,8 +62,10 @@ const weeklyVelocity = computed<DailyVelocityPoint[]>(() =>
 const latestStandup = computed<LocalStandupEntry | null>(() => standups.value[0] ?? null)
 const latestNote = computed<LocalDevNote | null>(() => notes.value[0] ?? null)
 
-async function loadOverview(): Promise<void> {
-  loading.value = true
+async function loadOverview(showSkeleton = false): Promise<void> {
+  if (showSkeleton) {
+    loading.value = true
+  }
   const [l, s, n] = await Promise.all([
     timeLogRepo.listActive(),
     standupRepo.listActive(),
@@ -85,7 +87,7 @@ async function quickClockIn(): Promise<void> {
 }
 
 onMounted(() => {
-  void loadOverview()
+  void loadOverview(true)
 })
 </script>
 

@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import DatePicker from '@/components/shared/DatePicker.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Button } from '@/components/ui/button'
@@ -41,8 +42,10 @@ const deleteDialogOpen = computed<boolean>({
   },
 })
 
-async function loadEntries(): Promise<void> {
-  loading.value = true
+async function loadEntries(showSkeleton = false): Promise<void> {
+  if (showSkeleton) {
+    loading.value = true
+  }
   entries.value = await standupRepo.listActive()
   loading.value = false
 }
@@ -106,7 +109,7 @@ async function confirmDelete(): Promise<void> {
 }
 
 onMounted(() => {
-  void loadEntries()
+  void loadEntries(true)
 })
 </script>
 
@@ -135,12 +138,7 @@ onMounted(() => {
     <form class="rounded-xl border border-border bg-card p-5 space-y-4" @submit.prevent="handleSave">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-heading text-sm font-semibold">New / Update Standup</h2>
-        <input
-          v-model="entryDate"
-          type="date"
-          aria-label="Standup date"
-          class="rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs text-foreground"
-        />
+        <DatePicker v-model="entryDate" aria-label="Standup date" class="h-8 w-auto min-w-[150px]" />
       </div>
 
       <div class="grid grid-cols-1 gap-3 md:grid-cols-3">

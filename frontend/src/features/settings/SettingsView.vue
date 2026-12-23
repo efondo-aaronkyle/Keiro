@@ -2,10 +2,25 @@
 import { onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
+import DatePicker from '@/components/shared/DatePicker.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  NumberField,
+  NumberFieldContent,
+  NumberFieldDecrement,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/number-field'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { profileRepo } from '@/db/repositories'
 import { profileApi } from '@/lib/api-client'
@@ -142,44 +157,50 @@ onMounted(() => {
 
         <div class="space-y-1.5">
           <Label for="s-start" class="text-xs text-muted-foreground">Start Date</Label>
-          <Input id="s-start" v-model="startDate" type="date" class="bg-background font-mono" />
+          <DatePicker
+            id="s-start"
+            v-model="startDate"
+            clearable
+            placeholder="Select start date"
+            aria-label="Internship start date"
+          />
         </div>
 
         <div class="space-y-1.5">
           <Label for="s-hours" class="text-xs text-muted-foreground">Required OJT Hours</Label>
-          <Input
-            id="s-hours"
-            v-model.number="requiredHours"
-            type="number"
-            min="1"
-            max="10000"
-            step="1"
-            class="bg-background font-mono tabular-nums"
-          />
+          <NumberField id="s-hours" v-model="requiredHours" :min="1" :max="10000" :step="10">
+            <NumberFieldContent>
+              <NumberFieldDecrement class="cursor-pointer" />
+              <NumberFieldInput class="bg-background font-mono text-xs tabular-nums" />
+              <NumberFieldIncrement class="cursor-pointer" />
+            </NumberFieldContent>
+          </NumberField>
         </div>
 
         <div class="space-y-1.5">
           <Label for="s-break" class="text-xs text-muted-foreground">Default Break (Minutes)</Label>
-          <Input
-            id="s-break"
-            v-model.number="defaultBreakMinutes"
-            type="number"
-            min="0"
-            max="480"
-            class="bg-background font-mono tabular-nums"
-          />
+          <NumberField id="s-break" v-model="defaultBreakMinutes" :min="0" :max="480" :step="15">
+            <NumberFieldContent>
+              <NumberFieldDecrement class="cursor-pointer" />
+              <NumberFieldInput class="bg-background font-mono text-xs tabular-nums" />
+              <NumberFieldIncrement class="cursor-pointer" />
+            </NumberFieldContent>
+          </NumberField>
         </div>
       </div>
 
       <div class="space-y-1.5">
         <Label for="s-tz" class="text-xs text-muted-foreground">Workday Timezone</Label>
-        <select
-          id="s-tz"
-          v-model="timezone"
-          class="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm text-foreground"
-        >
-          <option v-for="tz in commonTimezones" :key="tz" :value="tz">{{ tz }}</option>
-        </select>
+        <Select v-model="timezone">
+          <SelectTrigger id="s-tz" aria-label="Workday Timezone" class="w-full bg-background font-mono text-sm cursor-pointer">
+            <SelectValue placeholder="Select timezone" />
+          </SelectTrigger>
+          <SelectContent class="border-border bg-card text-foreground">
+            <SelectItem v-for="tz in commonTimezones" :key="tz" :value="tz" class="font-mono text-xs">
+              {{ tz }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div class="flex justify-end pt-2">

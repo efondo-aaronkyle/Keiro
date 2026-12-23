@@ -10,6 +10,14 @@ import PageHeader from '@/components/shared/PageHeader.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import type { LocalDevNote } from '@/db/keiro-db'
@@ -72,8 +80,10 @@ function selectNote(note: LocalDevNote): void {
   editorMode.value = 'preview'
 }
 
-async function loadNotes(): Promise<void> {
-  loading.value = true
+async function loadNotes(showSkeleton = false): Promise<void> {
+  if (showSkeleton) {
+    loading.value = true
+  }
   notes.value = await devNoteRepo.listActive()
 
   const deepLinkId = typeof route.query.note === 'string' ? route.query.note : null
@@ -147,7 +157,7 @@ watch([contentMarkdown, editorMode], async () => {
 })
 
 onMounted(() => {
-  void loadNotes()
+  void loadNotes(true)
 })
 </script>
 
@@ -214,42 +224,44 @@ onMounted(() => {
           </div>
         </div>
 
-        <ul v-else v-auto-animate class="space-y-2">
-          <li v-for="note in filteredNotes" :key="note.id">
-            <button
-              type="button"
-              class="w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer"
-              :class="
-                selectedId === note.id
-                  ? 'border-foreground/40 bg-accent/70'
-                  : 'border-border bg-card hover:bg-accent/40'
-              "
-              @click="selectNote(note)"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <Badge variant="secondary" class="font-mono text-[10px] uppercase">
-                  {{ note.category }}
-                </Badge>
-                <Pin v-if="note.is_pinned" class="h-3 w-3 text-foreground" />
-              </div>
-              <p class="mt-1.5 truncate font-heading text-sm font-semibold text-foreground">
-                {{ note.title }}
-              </p>
-              <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                {{ note.content_markdown || 'No content yet.' }}
-              </p>
-            </button>
-          </li>
+        <ScrollArea v-else class="[&_[data-slot=scroll-area-viewport]]:lg:max-h-[540px]">
+          <ul v-auto-animate class="space-y-2 pr-1">
+            <li v-for="note in filteredNotes" :key="note.id">
+              <button
+                type="button"
+                class="w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer"
+                :class="
+                  selectedId === note.id
+                    ? 'border-foreground/40 bg-accent/70'
+                    : 'border-border bg-card hover:bg-accent/40'
+                "
+                @click="selectNote(note)"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <Badge variant="secondary" class="font-mono text-[10px] uppercase">
+                    {{ note.category }}
+                  </Badge>
+                  <Pin v-if="note.is_pinned" class="h-3 w-3 text-foreground" />
+                </div>
+                <p class="mt-1.5 truncate font-heading text-sm font-semibold text-foreground">
+                  {{ note.title }}
+                </p>
+                <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  {{ note.content_markdown || 'No content yet.' }}
+                </p>
+              </button>
+            </li>
 
-          <li v-if="filteredNotes.length === 0">
-            <EmptyState
-              title="No matching notes"
-              description="Save a bug fix, code snippet, or lesson learned using the editor on the right."
-            >
-              <template #icon><Code2 class="h-4 w-4" /></template>
-            </EmptyState>
-          </li>
-        </ul>
+            <li v-if="filteredNotes.length === 0">
+              <EmptyState
+                title="No matching notes"
+                description="Save a bug fix, code snippet, or lesson learned using the editor on the right."
+              >
+                <template #icon><Code2 class="h-4 w-4" /></template>
+              </EmptyState>
+            </li>
+          </ul>
+        </ScrollArea>
       </section>
 
       <!-- Right Editor / Preview -->
@@ -311,16 +323,17 @@ onMounted(() => {
               placeholder="Note title (e.g., Fix CORS on Docker Vite)"
               class="sm:col-span-3 bg-background font-medium"
             />
-            <select
-              v-model="category"
-              aria-label="Note category"
-              class="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground"
-            >
-              <option value="bug">Bug</option>
-              <option value="til">TIL</option>
-              <option value="snippet">Snippet</option>
-              <option value="architecture">Architecture</option>
-            </select>
+            <Select v-model="category">
+              <SelectTrigger aria-label="Note category" class="w-full bg-background text-xs cursor-pointer">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent class="border-border bg-card text-foreground">
+                <SelectItem value="bug">Bug</SelectItem>
+                <SelectItem value="til">TIL</SelectItem>
+                <SelectItem value="snippet">Snippet</SelectItem>
+                <SelectItem value="architecture">Architecture</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <Textarea
