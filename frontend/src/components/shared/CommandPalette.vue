@@ -10,8 +10,16 @@ import {
   Settings,
   X,
 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import type { LocalDevNote } from '@/db/keiro-db'
 import { devNoteRepo } from '@/db/repositories'
 import { useSyncStore } from '@/stores/sync'
@@ -137,12 +145,6 @@ function onInputKeydown(event: KeyboardEvent): void {
   }
 }
 
-function handleEscape(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && props.open) {
-    emit('close')
-  }
-}
-
 watch(query, () => {
   activeIndex.value = 0
 })
@@ -159,43 +161,42 @@ watch(
     }
   },
 )
-
-onMounted(() => window.addEventListener('keydown', handleEscape))
-onUnmounted(() => window.removeEventListener('keydown', handleEscape))
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      role="dialog"
-      aria-modal="true"
+  <Dialog :open="open" @update:open="(val) => { if (!val) emit('close') }">
+    <DialogContent
+      :show-close-button="false"
       aria-label="Quick command palette"
-      class="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-20 sm:pt-24 backdrop-blur-xs"
-      @click.self="emit('close')"
+      class="top-[18%] translate-y-0 gap-0 overflow-hidden border-border bg-card p-0 text-foreground shadow-2xl sm:max-w-lg"
     >
-      <div class="w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-        <div class="flex items-center gap-2.5 border-b border-border px-4 py-3">
-          <Search class="h-4 w-4 text-muted-foreground" />
-          <input
-            ref="inputRef"
-            v-model="query"
-            type="text"
-            placeholder="Search pages, actions, or saved notes..."
-            class="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-            @keydown="onInputKeydown"
-          />
-          <button
-            type="button"
-            aria-label="Close palette"
-            class="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
-            @click="emit('close')"
-          >
-            <X class="h-4 w-4" />
-          </button>
-        </div>
+      <DialogHeader class="sr-only">
+        <DialogTitle>Quick command palette</DialogTitle>
+        <DialogDescription>Search pages, actions, or saved notes.</DialogDescription>
+      </DialogHeader>
 
-        <ul v-auto-animate class="max-h-80 overflow-y-auto p-2 space-y-0.5">
+      <div class="flex items-center gap-2.5 border-b border-border px-4 py-3">
+        <Search class="h-4 w-4 text-muted-foreground" />
+        <input
+          ref="inputRef"
+          v-model="query"
+          type="text"
+          placeholder="Search pages, actions, or saved notes..."
+          class="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          @keydown="onInputKeydown"
+        />
+        <button
+          type="button"
+          aria-label="Close palette"
+          class="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+          @click="emit('close')"
+        >
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+
+      <ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-80">
+        <ul v-auto-animate class="p-2 space-y-0.5">
           <li v-for="(item, idx) in filtered" :key="item.id">
             <button
               type="button"
@@ -221,14 +222,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             No matching commands or notes.
           </li>
         </ul>
+      </ScrollArea>
 
-        <div
-          class="flex items-center justify-between border-t border-border bg-background/50 px-4 py-2 font-mono text-[11px] text-muted-foreground"
-        >
-          <span>↑↓ navigate · ↵ select · esc close</span>
-          <span>{{ notes.length === 1 ? '1 saved note' : `${notes.length} saved notes` }}</span>
-        </div>
+      <div
+        class="flex items-center justify-between border-t border-border bg-background/50 px-4 py-2 font-mono text-[11px] text-muted-foreground"
+      >
+        <span>↑↓ navigate · ↵ select · esc close</span>
+        <span>{{ notes.length === 1 ? '1 saved note' : `${notes.length} saved notes` }}</span>
       </div>
-    </div>
-  </Teleport>
+    </DialogContent>
+  </Dialog>
 </template>
