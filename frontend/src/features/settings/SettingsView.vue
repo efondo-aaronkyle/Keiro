@@ -115,7 +115,7 @@ onMounted(() => {
   <BlurFade class="max-w-2xl space-y-6">
     <PageHeader
       title="Internship Settings"
-      subtitle="Set your required OJT hours, company and supervisor details (printed on your DTR PDF), and timezone."
+      subtitle="Set your required internship hours, company and supervisor details (printed on your timesheet PDF), and timezone."
     />
 
     <div
@@ -167,7 +167,7 @@ onMounted(() => {
         </div>
 
         <div class="space-y-1.5">
-          <Label for="s-hours" class="text-xs text-muted-foreground">Required OJT Hours</Label>
+          <Label for="s-hours" class="text-xs text-muted-foreground">Required Internship Hours</Label>
           <NumberField id="s-hours" v-model="requiredHours" :min="1" :max="10000" :step="10">
             <NumberFieldContent>
               <NumberFieldDecrement class="cursor-pointer" />

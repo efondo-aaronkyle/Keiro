@@ -65,7 +65,7 @@ function targetPercent(minutes: number): number {
       v-if="points.length > 0"
       class="pt-5"
       role="img"
-      aria-label="7-day OJT hours velocity bar chart"
+      aria-label="7-day hours logged bar chart"
       @mouseleave="hoveredIndex = null"
     >
       <!-- Plot Row: Dedicated Y-Axis Gutter + 7-Day Plot Area (Zero Overlap Guaranteed) -->

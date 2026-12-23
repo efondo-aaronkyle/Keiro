@@ -23,9 +23,9 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await context.setOffline(true)
 
     // Log a manual 8h shift while offline
-    await page.getByRole('link', { name: 'OJT & DTR' }).click()
+    await page.getByRole('link', { name: 'Daily Time Record' }).click()
     await page.getByRole('button', { name: /Log Past Shift/i }).click()
-    await page.getByPlaceholder('Accomplishment note for DTR...').fill('Shipped offline sync E2E')
+    await page.getByPlaceholder('Brief note of what you worked on...').fill('Shipped offline sync E2E')
     await page.getByRole('button', { name: 'Save Shift' }).click()
     await expect(page.getByText('Shipped offline sync E2E')).toBeVisible()
     await expect(page.getByText('08h 00m').first()).toBeVisible()
@@ -59,7 +59,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByText('08h 00m').first()).toBeVisible()
 
     // 5. Verify DTR PDF Export downloads a valid PDF file
-    await page.getByRole('link', { name: 'OJT & DTR' }).click()
+    await page.getByRole('link', { name: 'Daily Time Record' }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: /Export PDF/i }).click(),

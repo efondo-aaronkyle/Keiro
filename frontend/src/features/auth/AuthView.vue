@@ -73,7 +73,7 @@ async function handleSubmit(): Promise<void> {
             />
           </h1>
           <p class="text-sm text-muted-foreground">
-            Track your OJT hours, daily standups, and notes — online or offline.
+            Track your internship hours, daily standups, and notes — online or offline.
           </p>
         </div>
 

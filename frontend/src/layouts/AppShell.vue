@@ -63,7 +63,7 @@ const paletteOpen = ref<boolean>(false)
 
 const workspaceNavItems = [
   { to: '/', label: 'Overview', shortLabel: 'Home', icon: LayoutGrid },
-  { to: '/dtr', label: 'OJT & DTR', shortLabel: 'DTR', icon: Clock },
+  { to: '/dtr', label: 'Daily Time Record', shortLabel: 'Time', icon: Clock },
   { to: '/standups', label: 'Standups', shortLabel: 'Standup', icon: CheckSquare },
   { to: '/notes', label: 'Bug & TIL', shortLabel: 'Notes', icon: Code2 },
 ]
@@ -137,7 +137,7 @@ onUnmounted(() => {
             <SidebarMenuButton
               size="lg"
               as-child
-              tooltip="Keiro · OJT & Intern Log"
+              tooltip="Keiro · Internship Log"
               class="hover:bg-sidebar-accent/70 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
             >
               <RouterLink to="/" class="flex items-center gap-2.5">
@@ -148,7 +148,7 @@ onUnmounted(() => {
                 </div>
                 <div class="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span class="truncate font-heading text-sm font-semibold tracking-tight">Keiro</span>
-                  <span class="truncate text-xs text-muted-foreground">OJT &amp; Intern Log</span>
+                  <span class="truncate text-xs text-muted-foreground">Internship Log</span>
                 </div>
               </RouterLink>
             </SidebarMenuButton>

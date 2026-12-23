@@ -55,7 +55,7 @@ const staticCommands: CommandItem[] = [
   {
     id: 'dtr',
     group: 'Navigation & Actions',
-    label: 'Go to OJT & DTR Tracker',
+    label: 'Go to Daily Time Record',
     hint: 'Clock in/out & PDF reports',
     icon: 'dtr',
     action: () => void router.push('/dtr'),
