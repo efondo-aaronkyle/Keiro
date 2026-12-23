@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource-variable/sora'
+import 'vue-sonner/style.css'
 import './assets/main.css'
 
 import { autoAnimatePlugin } from '@formkit/auto-animate/vue'
