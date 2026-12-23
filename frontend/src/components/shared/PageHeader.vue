@@ -17,8 +17,8 @@ withDefaults(
 </script>
 
 <template>
-  <header class="flex flex-wrap items-start justify-between gap-4">
-    <div class="space-y-1">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0 flex-1 space-y-1">
       <p
         v-if="eyebrow"
         class="font-mono text-xs uppercase tracking-widest text-muted-foreground"
@@ -34,7 +34,7 @@ withDefaults(
       </p>
     </div>
 
-    <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2.5">
+    <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2.5">
       <slot name="actions" />
     </div>
   </header>
