@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InternshipProfileController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SyncController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,11 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('throttle:sync')->group(function (): void {
             Route::post('/sync', [SyncController::class, 'push'])->name('api.v1.sync.push');
             Route::get('/sync', [SyncController::class, 'pull'])->name('api.v1.sync.pull');
+        });
+
+        Route::prefix('reports')->middleware('throttle:exports')->group(function (): void {
+            Route::get('/dtr.pdf', [ReportController::class, 'dtrPdf'])->name('api.v1.reports.dtr');
+            Route::get('/standup.md', [ReportController::class, 'standupMarkdown'])->name('api.v1.reports.standup');
         });
     });
 });
