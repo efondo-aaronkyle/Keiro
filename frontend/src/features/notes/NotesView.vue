@@ -1,12 +1,22 @@
 <script setup lang="ts">
-import { Eye, PenLine, Pin, Plus, Search, Trash2 } from 'lucide-vue-next'
+import { Code2, Eye, PenLine, Pin, Plus, Search, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import type { LocalDevNote } from '@/db/keiro-db'
 import { devNoteRepo } from '@/db/repositories'
 import { renderSafeMarkdown } from '@/lib/markdown'
 import { useSyncStore } from '@/stores/sync'
 
+const route = useRoute()
 const syncStore = useSyncStore()
 
 const notes = ref<LocalDevNote[]>([])
@@ -21,6 +31,14 @@ const title = ref<string>('')
 const category = ref<LocalDevNote['category']>('til')
 const contentMarkdown = ref<string>('')
 const isPinned = ref<boolean>(false)
+
+const deleteTargetId = ref<string | null>(null)
+const deleteDialogOpen = computed<boolean>({
+  get: () => deleteTargetId.value !== null,
+  set: (val) => {
+    if (!val) deleteTargetId.value = null
+  },
+})
 
 const categories: Array<{ value: 'all' | LocalDevNote['category']; label: string }> = [
   { value: 'all', label: 'All' },
@@ -43,10 +61,6 @@ const filteredNotes = computed<LocalDevNote[]>(() => {
   })
 })
 
-async function loadNotes(): Promise<void> {
-  notes.value = await devNoteRepo.listActive()
-}
-
 function selectNote(note: LocalDevNote): void {
   selectedId.value = note.id
   title.value = note.title
@@ -54,6 +68,16 @@ function selectNote(note: LocalDevNote): void {
   contentMarkdown.value = note.content_markdown
   isPinned.value = note.is_pinned
   editorMode.value = 'preview'
+}
+
+async function loadNotes(): Promise<void> {
+  notes.value = await devNoteRepo.listActive()
+
+  const deepLinkId = typeof route.query.note === 'string' ? route.query.note : null
+  if (deepLinkId) {
+    const match = notes.value.find((n) => n.id === deepLinkId)
+    if (match) selectNote(match)
+  }
 }
 
 function startNewNote(useBugTemplate = false): void {
@@ -89,15 +113,28 @@ async function handleSave(): Promise<void> {
   void syncStore.syncNow()
 }
 
-async function handleDelete(id: string): Promise<void> {
-  await devNoteRepo.softDelete(id)
-  if (selectedId.value === id) {
+async function confirmDelete(): Promise<void> {
+  if (!deleteTargetId.value) return
+  const target = deleteTargetId.value
+  await devNoteRepo.softDelete(target)
+  deleteTargetId.value = null
+  if (selectedId.value === target) {
     startNewNote(false)
   }
   toast.success('Note deleted.')
   await loadNotes()
   void syncStore.syncNow()
 }
+
+watch(
+  () => route.query.note,
+  (nextId) => {
+    if (typeof nextId === 'string') {
+      const match = notes.value.find((n) => n.id === nextId)
+      if (match) selectNote(match)
+    }
+  },
+)
 
 watch([contentMarkdown, editorMode], async () => {
   if (editorMode.value === 'preview') {
@@ -111,44 +148,32 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-heading text-2xl font-semibold tracking-tight">Bug &amp; TIL Journal</h1>
-        <p class="text-sm text-muted-foreground">
-          Offline-searchable engineering notes with sanitized Markdown and Shiki code blocks.
-        </p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
-          @click="startNewNote(true)"
-        >
+  <BlurFade class="space-y-6">
+    <PageHeader
+      title="Bug & TIL Journal"
+      subtitle="Offline-searchable engineering notes with sanitized Markdown and Shiki code blocks."
+    >
+      <template #actions>
+        <Button type="button" variant="outline" size="sm" class="cursor-pointer" @click="startNewNote(true)">
           Bug Template
-        </button>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-          @click="startNewNote(false)"
-        >
+        </Button>
+        <Button type="button" size="sm" class="cursor-pointer" @click="startNewNote(false)">
           <Plus class="h-3.5 w-3.5" />
           New Note
-        </button>
-      </div>
-    </div>
+        </Button>
+      </template>
+    </PageHeader>
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
       <!-- Left List & Search -->
       <section class="lg:col-span-5 space-y-3">
         <div class="relative">
           <Search class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input
+          <Input
             v-model="searchQuery"
             type="search"
             placeholder="Search notes offline..."
-            class="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground"
+            class="bg-card pl-9"
           />
         </div>
 
@@ -182,12 +207,12 @@ onMounted(() => {
               @click="selectNote(note)"
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                <Badge variant="secondary" class="font-mono text-[10px] uppercase">
                   {{ note.category }}
-                </span>
+                </Badge>
                 <Pin v-if="note.is_pinned" class="h-3 w-3 text-foreground" />
               </div>
-              <p class="mt-1 truncate font-heading text-sm font-semibold text-foreground">
+              <p class="mt-1.5 truncate font-heading text-sm font-semibold text-foreground">
                 {{ note.title }}
               </p>
               <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
@@ -196,11 +221,13 @@ onMounted(() => {
             </button>
           </li>
 
-          <li
-            v-if="filteredNotes.length === 0"
-            class="rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground"
-          >
-            No matching notes found.
+          <li v-if="filteredNotes.length === 0">
+            <EmptyState
+              title="No matching notes"
+              description="Capture a bug postmortem, code snippet, or TIL in the editor."
+            >
+              <template #icon><Code2 class="h-4 w-4" /></template>
+            </EmptyState>
           </li>
         </ul>
       </section>
@@ -230,40 +257,44 @@ onMounted(() => {
           </div>
 
           <div class="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon-sm"
               aria-label="Toggle pin"
-              class="rounded-md border px-2 py-1.5 text-xs cursor-pointer"
-              :class="isPinned ? 'border-foreground bg-accent text-foreground' : 'border-border text-muted-foreground'"
+              class="cursor-pointer"
+              :class="isPinned ? 'border-foreground bg-accent text-foreground' : 'text-muted-foreground'"
               @click="isPinned = !isPinned"
             >
               <Pin class="h-3.5 w-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
               v-if="selectedId"
               type="button"
+              variant="outline"
+              size="icon-sm"
               aria-label="Delete note"
-              class="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-              @click="handleDelete(selectedId)"
+              class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
+              @click="deleteTargetId = selectedId"
             >
               <Trash2 class="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         </div>
 
         <form class="space-y-3" @submit.prevent="handleSave">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <input
+            <Input
               v-model="title"
               type="text"
               required
               placeholder="Note title (e.g., Fix CORS on Docker Vite)"
-              class="sm:col-span-3 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-foreground placeholder:text-muted-foreground"
+              class="sm:col-span-3 bg-background font-medium"
             />
             <select
               v-model="category"
               aria-label="Note category"
-              class="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+              class="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground"
             >
               <option value="bug">Bug</option>
               <option value="til">TIL</option>
@@ -272,12 +303,12 @@ onMounted(() => {
             </select>
           </div>
 
-          <textarea
+          <Textarea
             v-if="editorMode === 'write'"
             v-model="contentMarkdown"
             rows="12"
             placeholder="Write in Markdown... Use fenced code blocks like ```php or ```ts for Shiki highlighting."
-            class="w-full rounded-lg border border-border bg-background p-3.5 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground"
+            class="min-h-[260px] bg-background font-mono text-xs leading-relaxed"
           />
 
           <!-- DOMPurify-sanitized HTML preview -->
@@ -290,15 +321,18 @@ onMounted(() => {
           <!-- eslint-enable vue/no-v-html -->
 
           <div class="flex justify-end">
-            <button
-              type="submit"
-              class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-            >
-              Save Note
-            </button>
+            <Button type="submit" size="sm" class="cursor-pointer">Save Note</Button>
           </div>
         </form>
       </section>
     </div>
-  </div>
+
+    <ConfirmDialog
+      v-model:open="deleteDialogOpen"
+      title="Delete field note?"
+      description="This note will be removed locally and soft-deleted across your synced devices."
+      confirm-label="Delete Note"
+      @confirm="confirmDelete"
+    />
+  </BlurFade>
 </template>

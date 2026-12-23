@@ -1,7 +1,31 @@
 <script setup lang="ts">
-import { Download, Play, Plus, Square, Trash2 } from 'lucide-vue-next'
+import { Clock, Download, Pencil, Play, Plus, Square, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import type { LocalTimeLog } from '@/db/keiro-db'
 import { timeLogRepo } from '@/db/repositories'
 import { calculateOjtCompletionPercent, formatDurationMinutes } from '@/lib/duration'
@@ -19,6 +43,21 @@ const loading = ref<boolean>(true)
 const exporting = ref<boolean>(false)
 const showManualForm = ref<boolean>(false)
 
+// Delete confirmation dialog state
+const deleteTargetId = ref<string | null>(null)
+const deleteDialogOpen = computed<boolean>({
+  get: () => deleteTargetId.value !== null,
+  set: (val) => {
+    if (!val) deleteTargetId.value = null
+  },
+})
+
+// Edit shift dialog state
+const editDialogOpen = ref<boolean>(false)
+const editingLog = ref<LocalTimeLog | null>(null)
+const editBreak = ref<number>(60)
+const editSummary = ref<string>('')
+
 // Clock-out form inputs
 const clockOutSummary = ref<string>('')
 const clockOutBreak = ref<number>(60)
@@ -34,7 +73,7 @@ const manualOut = ref<string>('18:00')
 const manualBreak = ref<number>(authStore.user?.internship_profile?.default_break_minutes ?? 60)
 const manualSummary = ref<string>('')
 
-// Export range (defaults to current month)
+// Export range
 const exportFrom = ref<string>(`${todayStr.slice(0, 8)}01`)
 const exportTo = ref<string>(todayStr)
 
@@ -114,8 +153,47 @@ async function handleAddManualShift(): Promise<void> {
   void syncStore.syncNow()
 }
 
-async function handleDelete(id: string): Promise<void> {
-  await timeLogRepo.softDelete(id)
+function openEditDialog(log: LocalTimeLog): void {
+  editingLog.value = log
+  editBreak.value = log.break_minutes
+  editSummary.value = log.summary_note
+  editDialogOpen.value = true
+}
+
+async function handleSaveEdit(): Promise<void> {
+  if (!editingLog.value) return
+
+  const log = editingLog.value
+  const breakMins = Math.max(0, Number(editBreak.value) || 0)
+  let netMinutes = log.duration_minutes
+
+  if (log.clock_out_at) {
+    const gross = Math.max(
+      0,
+      Math.floor((new Date(log.clock_out_at).getTime() - new Date(log.clock_in_at).getTime()) / 60000),
+    )
+    netMinutes = Math.max(0, gross - breakMins)
+  }
+
+  await timeLogRepo.upsert({
+    ...log,
+    break_minutes: breakMins,
+    duration_minutes: netMinutes,
+    shift_type: netMinutes > 480 ? 'overtime' : 'regular',
+    summary_note: editSummary.value.trim(),
+  })
+
+  editDialogOpen.value = false
+  editingLog.value = null
+  toast.success('Shift updated.')
+  await loadLogs()
+  void syncStore.syncNow()
+}
+
+async function confirmDelete(): Promise<void> {
+  if (!deleteTargetId.value) return
+  await timeLogRepo.softDelete(deleteTargetId.value)
+  deleteTargetId.value = null
   toast.success('Shift removed.')
   await loadLogs()
   void syncStore.syncNow()
@@ -150,37 +228,35 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-heading text-2xl font-semibold tracking-tight">OJT Time &amp; DTR</h1>
-        <p class="text-sm text-muted-foreground">
-          Offline-first shift logging with integer-minute precision and PDF export.
-        </p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2.5">
-        <button
+  <BlurFade class="space-y-6">
+    <PageHeader
+      title="OJT Time & DTR"
+      subtitle="Offline-first shift logging with integer-minute precision and PDF export."
+    >
+      <template #actions>
+        <Button
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
+          variant="outline"
+          size="sm"
+          class="cursor-pointer"
           @click="showManualForm = !showManualForm"
         >
           <Plus class="h-3.5 w-3.5" />
           Log Past Shift
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="!timerStore.isClockedIn"
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
+          size="sm"
+          class="cursor-pointer"
           @click="handleClockIn"
         >
           <Play class="h-3.5 w-3.5" />
           Clock In
-        </button>
-      </div>
-    </div>
+        </Button>
+      </template>
+    </PageHeader>
 
     <!-- Active Shift Clock-Out Panel -->
     <section
@@ -198,28 +274,25 @@ onMounted(() => {
       </div>
 
       <form class="grid grid-cols-1 gap-3 sm:grid-cols-12" @submit.prevent="handleClockOut">
-        <input
+        <Input
           v-model="clockOutSummary"
           type="text"
           placeholder="What did you accomplish this shift?"
-          class="sm:col-span-7 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+          class="sm:col-span-7 bg-background"
         />
-        <input
+        <Input
           v-model.number="clockOutBreak"
           type="number"
           min="0"
           max="480"
           aria-label="Break minutes"
           placeholder="Break (min)"
-          class="sm:col-span-2 rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground tabular-nums"
+          class="sm:col-span-2 bg-background font-mono tabular-nums"
         />
-        <button
-          type="submit"
-          class="sm:col-span-3 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-        >
+        <Button type="submit" size="sm" class="sm:col-span-3 h-9 cursor-pointer">
           <Square class="h-3.5 w-3.5" />
           Clock Out
-        </button>
+        </Button>
       </form>
     </section>
 
@@ -259,62 +332,39 @@ onMounted(() => {
     >
       <h2 class="font-heading text-sm font-semibold">Log Past Shift</h2>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div class="space-y-1">
-          <label for="m-date" class="block text-xs text-muted-foreground">Date</label>
-          <input
-            id="m-date"
-            v-model="manualDate"
-            type="date"
-            required
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground"
-          />
+        <div class="space-y-1.5">
+          <Label for="m-date" class="text-xs text-muted-foreground">Date</Label>
+          <Input id="m-date" v-model="manualDate" type="date" required class="bg-background font-mono text-xs" />
         </div>
-        <div class="space-y-1">
-          <label for="m-in" class="block text-xs text-muted-foreground">Time In</label>
-          <input
-            id="m-in"
-            v-model="manualIn"
-            type="time"
-            required
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground"
-          />
+        <div class="space-y-1.5">
+          <Label for="m-in" class="text-xs text-muted-foreground">Time In</Label>
+          <Input id="m-in" v-model="manualIn" type="time" required class="bg-background font-mono text-xs" />
         </div>
-        <div class="space-y-1">
-          <label for="m-out" class="block text-xs text-muted-foreground">Time Out</label>
-          <input
-            id="m-out"
-            v-model="manualOut"
-            type="time"
-            required
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground"
-          />
+        <div class="space-y-1.5">
+          <Label for="m-out" class="text-xs text-muted-foreground">Time Out</Label>
+          <Input id="m-out" v-model="manualOut" type="time" required class="bg-background font-mono text-xs" />
         </div>
-        <div class="space-y-1">
-          <label for="m-break" class="block text-xs text-muted-foreground">Break (min)</label>
-          <input
+        <div class="space-y-1.5">
+          <Label for="m-break" class="text-xs text-muted-foreground">Break (min)</Label>
+          <Input
             id="m-break"
             v-model.number="manualBreak"
             type="number"
             min="0"
             max="480"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground tabular-nums"
+            class="bg-background font-mono text-xs tabular-nums"
           />
         </div>
       </div>
 
       <div class="flex flex-col gap-3 sm:flex-row">
-        <input
+        <Input
           v-model="manualSummary"
           type="text"
           placeholder="Accomplishment note for DTR..."
-          class="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+          class="flex-1 bg-background"
         />
-        <button
-          type="submit"
-          class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground cursor-pointer"
-        >
-          Save Shift
-        </button>
+        <Button type="submit" size="sm" class="h-9 cursor-pointer">Save Shift</Button>
       </div>
     </form>
 
@@ -337,64 +387,140 @@ onMounted(() => {
             aria-label="Export to date"
             class="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
           />
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             :disabled="exporting"
-            class="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50 cursor-pointer"
+            class="cursor-pointer"
             @click="handleExportPdf"
           >
             <Download class="h-3.5 w-3.5" />
             {{ exporting ? 'Generating...' : 'Export PDF' }}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr class="border-b border-border bg-background/60 text-muted-foreground">
-              <th class="px-4 py-2.5 font-medium">Date</th>
-              <th class="px-4 py-2.5 font-medium">In / Out</th>
-              <th class="px-4 py-2.5 font-medium">Break</th>
-              <th class="px-4 py-2.5 font-medium">Net</th>
-              <th class="px-4 py-2.5 font-medium">Accomplishment</th>
-              <th class="px-4 py-2.5 text-right font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody v-auto-animate class="divide-y divide-border">
-            <tr v-for="log in logs" :key="log.id" class="hover:bg-accent/40">
-              <td class="whitespace-nowrap px-4 py-3 font-mono tabular-nums">{{ log.work_date }}</td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
-                {{ formatLocalTime(log.clock_in_at) }} – {{ formatLocalTime(log.clock_out_at) }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
-                {{ log.break_minutes }}m
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold tabular-nums">
-                {{ log.clock_out_at ? formatDurationMinutes(log.duration_minutes) : 'Running' }}
-              </td>
-              <td class="min-w-[200px] px-4 py-3 text-foreground">
-                {{ log.summary_note || '—' }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-right">
-                <button
+      <div v-if="loading" class="p-4 space-y-2.5">
+        <Skeleton class="h-9 w-full" />
+        <Skeleton class="h-9 w-full" />
+        <Skeleton class="h-9 w-full" />
+      </div>
+
+      <div v-else-if="logs.length === 0" class="p-4">
+        <EmptyState
+          title="No shifts logged yet"
+          description="Tap Clock In to start a live shift timer or Log Past Shift to record earlier OJT hours."
+        >
+          <template #icon><Clock class="h-4 w-4" /></template>
+        </EmptyState>
+      </div>
+
+      <Table v-else class="text-xs">
+        <TableHeader>
+          <TableRow class="bg-background/50 hover:bg-background/50">
+            <TableHead>Date</TableHead>
+            <TableHead>In / Out</TableHead>
+            <TableHead>Break</TableHead>
+            <TableHead>Net</TableHead>
+            <TableHead>Accomplishment</TableHead>
+            <TableHead class="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody v-auto-animate>
+          <TableRow v-for="log in logs" :key="log.id">
+            <TableCell class="whitespace-nowrap font-mono tabular-nums">{{ log.work_date }}</TableCell>
+            <TableCell class="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+              {{ formatLocalTime(log.clock_in_at) }} – {{ formatLocalTime(log.clock_out_at) }}
+            </TableCell>
+            <TableCell class="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+              {{ log.break_minutes }}m
+            </TableCell>
+            <TableCell class="whitespace-nowrap font-mono font-semibold tabular-nums">
+              {{ log.clock_out_at ? formatDurationMinutes(log.duration_minutes) : 'Running' }}
+            </TableCell>
+            <TableCell class="min-w-[200px] text-foreground">
+              {{ log.summary_note || '—' }}
+            </TableCell>
+            <TableCell class="whitespace-nowrap text-right">
+              <div class="inline-flex items-center gap-1">
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Edit shift"
+                  class="text-muted-foreground hover:text-foreground cursor-pointer"
+                  @click="openEditDialog(log)"
+                >
+                  <Pencil class="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label="Delete shift"
-                  class="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-                  @click="handleDelete(log.id)"
+                  class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
+                  @click="deleteTargetId = log.id"
                 >
                   <Trash2 class="h-3.5 w-3.5" />
-                </button>
-              </td>
-            </tr>
-            <tr v-if="!loading && logs.length === 0">
-              <td colspan="6" class="px-4 py-10 text-center text-muted-foreground">
-                No shifts logged yet. Tap <strong>Clock In</strong> or <strong>Log Past Shift</strong> to begin.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                </Button>
+              </div>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </section>
-  </div>
+
+    <!-- Edit Shift Dialog -->
+    <Dialog v-model:open="editDialogOpen">
+      <DialogContent class="sm:max-w-md border-border bg-card text-foreground">
+        <DialogHeader>
+          <DialogTitle class="font-heading text-base font-semibold">Edit Shift</DialogTitle>
+          <DialogDescription class="text-xs text-muted-foreground">
+            Update the break deduction or accomplishment summary for {{ editingLog?.work_date }}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form class="space-y-4" @submit.prevent="handleSaveEdit">
+          <div class="space-y-1.5">
+            <Label for="edit-break" class="text-xs text-muted-foreground">Break (minutes)</Label>
+            <Input
+              id="edit-break"
+              v-model.number="editBreak"
+              type="number"
+              min="0"
+              max="480"
+              class="bg-background font-mono tabular-nums"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <Label for="edit-summary" class="text-xs text-muted-foreground">Accomplishment Note</Label>
+            <Input
+              id="edit-summary"
+              v-model="editSummary"
+              type="text"
+              placeholder="Summary shown on official DTR..."
+              class="bg-background"
+            />
+          </div>
+
+          <DialogFooter class="gap-2 sm:gap-2">
+            <Button type="button" variant="outline" size="sm" @click="editDialogOpen = false">
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" class="cursor-pointer">Save Changes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+
+    <!-- Delete Confirmation Dialog -->
+    <ConfirmDialog
+      v-model:open="deleteDialogOpen"
+      title="Delete shift record?"
+      description="This shift will be removed locally and soft-deleted across your synced devices."
+      confirm-label="Delete Shift"
+      @confirm="confirmDelete"
+    />
+  </BlurFade>
 </template>

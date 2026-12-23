@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { ArrowRight, CheckSquare, Clock, Code2, Flame, Play } from 'lucide-vue-next'
-import { motion } from 'motion-v'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import StatCard from '@/components/shared/StatCard.vue'
 import WeeklyVelocityChart from '@/components/shared/WeeklyVelocityChart.vue'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import type { LocalDevNote, LocalStandupEntry, LocalTimeLog } from '@/db/keiro-db'
 import { devNoteRepo, standupRepo, timeLogRepo } from '@/db/repositories'
 import {
@@ -76,88 +80,63 @@ onMounted(() => {
 </script>
 
 <template>
-  <motion.div
-    :initial="{ opacity: 0, y: 6 }"
-    :animate="{ opacity: 1, y: 0 }"
-    :transition="{ duration: 0.18, ease: 'easeOut' }"
-    class="space-y-6"
-  >
-    <section class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-1.5">
-        <p class="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          Overview · {{ authStore.user?.internship_profile?.role_title || 'Developer Intern' }}
-        </p>
-        <h1 class="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-          Welcome back, {{ authStore.user?.name || 'Intern' }}.
-        </h1>
-      </div>
+  <BlurFade class="space-y-6">
+    <PageHeader
+      :eyebrow="`Overview · ${authStore.user?.internship_profile?.role_title || 'Developer Intern'}`"
+      :title="`Welcome back, ${authStore.user?.name || 'Intern'}.`"
+    >
+      <template #actions>
+        <Button v-if="!timerStore.isClockedIn" size="sm" class="cursor-pointer" @click="quickClockIn">
+          <Play class="h-3.5 w-3.5" />
+          Clock In
+        </Button>
+        <RouterLink
+          v-else
+          to="/dtr"
+          class="inline-flex items-center gap-2 rounded-lg border border-foreground/40 bg-card px-4 py-2 font-mono text-xs font-semibold text-foreground tabular-nums"
+        >
+          <span class="h-2 w-2 rounded-full bg-status-synced animate-pulse" />
+          Active · {{ timerStore.formattedElapsed }}
+        </RouterLink>
+      </template>
+    </PageHeader>
 
-      <button
-        v-if="!timerStore.isClockedIn"
-        type="button"
-        class="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-        @click="quickClockIn"
-      >
-        <Play class="h-3.5 w-3.5" />
-        Clock In
-      </button>
-      <RouterLink
-        v-else
-        to="/dtr"
-        class="inline-flex items-center gap-2 rounded-lg border border-foreground/40 bg-card px-4 py-2 font-mono text-xs font-semibold text-foreground tabular-nums"
-      >
-        <span class="h-2 w-2 rounded-full bg-status-synced animate-pulse" />
-        Active · {{ timerStore.formattedElapsed }}
-      </RouterLink>
-    </section>
-
-    <!-- Live KPI Strip -->
+    <!-- Live KPI Strip with Vue Bits CountUp -->
     <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
-        <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Completed</span>
-          <Clock class="h-4 w-4" />
-        </div>
-        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">
-          {{ formatDurationMinutes(completedMinutes) }}
-        </p>
-        <p class="font-mono text-xs text-muted-foreground tabular-nums">
-          {{ completionPercent }}% of target
-        </p>
-      </article>
+      <StatCard
+        label="Completed"
+        :numeric-value="completedMinutes"
+        :formatter="formatDurationMinutes"
+        :hint="`${completionPercent}% of target`"
+      >
+        <template #icon><Clock class="h-4 w-4" /></template>
+      </StatCard>
 
-      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
-        <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Remaining</span>
-          <Clock class="h-4 w-4" />
-        </div>
-        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">
-          {{ formatDurationMinutes(remainingMinutes) }}
-        </p>
-        <p class="font-mono text-xs text-muted-foreground tabular-nums">
-          Goal: {{ formatDurationMinutes(requiredMinutes) }}
-        </p>
-      </article>
+      <StatCard
+        label="Remaining"
+        :numeric-value="remainingMinutes"
+        :formatter="formatDurationMinutes"
+        :hint="`Goal: ${formatDurationMinutes(requiredMinutes)}`"
+      >
+        <template #icon><Clock class="h-4 w-4" /></template>
+      </StatCard>
 
-      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
-        <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Standup Streak</span>
-          <Flame class="h-4 w-4" />
-        </div>
-        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">
-          {{ standupStreak }} {{ standupStreak === 1 ? 'day' : 'days' }}
-        </p>
-        <p class="text-xs text-muted-foreground">{{ standups.length }} total logged</p>
-      </article>
+      <StatCard
+        label="Standup Streak"
+        :numeric-value="standupStreak"
+        :suffix="standupStreak === 1 ? 'day' : 'days'"
+        :hint="`${standups.length} total logged`"
+      >
+        <template #icon><Flame class="h-4 w-4" /></template>
+      </StatCard>
 
-      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
-        <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Bug &amp; TIL Notes</span>
-          <Code2 class="h-4 w-4" />
-        </div>
-        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">{{ notes.length }}</p>
-        <p class="text-xs text-muted-foreground">Indexed offline</p>
-      </article>
+      <StatCard
+        label="Bug & TIL Notes"
+        :numeric-value="notes.length"
+        hint="Indexed offline"
+      >
+        <template #icon><Code2 class="h-4 w-4" /></template>
+      </StatCard>
     </section>
 
     <!-- 7-Day Hours Velocity Chart -->
@@ -195,14 +174,14 @@ onMounted(() => {
 
       <article class="flex flex-col justify-between rounded-xl border border-border bg-card p-5 space-y-4">
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <h2 class="font-heading text-sm font-semibold flex items-center gap-2">
               <Code2 class="h-4 w-4 text-muted-foreground" />
               Latest Field Note
             </h2>
-            <span v-if="latestNote" class="font-mono text-[11px] uppercase text-muted-foreground">
+            <Badge v-if="latestNote" variant="secondary" class="font-mono text-[11px] uppercase">
               {{ latestNote.category }}
-            </span>
+            </Badge>
           </div>
           <p v-if="latestNote" class="text-sm font-medium text-foreground truncate">
             {{ latestNote.title }}
@@ -221,5 +200,5 @@ onMounted(() => {
         </RouterLink>
       </article>
     </section>
-  </motion.div>
+  </BlurFade>
 </template>

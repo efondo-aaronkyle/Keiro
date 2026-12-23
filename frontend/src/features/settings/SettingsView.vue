@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { profileRepo } from '@/db/repositories'
 import { profileApi } from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth'
@@ -85,108 +90,76 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="max-w-2xl space-y-6">
-    <div class="space-y-1">
-      <h1 class="font-heading text-2xl font-semibold tracking-tight">Internship Settings</h1>
-      <p class="text-sm text-muted-foreground">
-        Configure your OJT target hours, company/supervisor details (used on your DTR PDF), and timezone.
-      </p>
-    </div>
+  <BlurFade class="max-w-2xl space-y-6">
+    <PageHeader
+      title="Internship Settings"
+      subtitle="Configure your OJT target hours, company/supervisor details (used on your DTR PDF), and timezone."
+    />
 
     <form class="rounded-xl border border-border bg-card p-6 space-y-4" @submit.prevent="handleSave">
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="space-y-1.5">
-          <label for="s-company" class="block text-xs font-medium text-muted-foreground">Company Name</label>
-          <input
-            id="s-company"
-            v-model="companyName"
-            type="text"
-            placeholder="Acme Engineering"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-          />
+          <Label for="s-company" class="text-xs text-muted-foreground">Company Name</Label>
+          <Input id="s-company" v-model="companyName" type="text" placeholder="Acme Engineering" class="bg-background" />
         </div>
 
         <div class="space-y-1.5">
-          <label for="s-supervisor" class="block text-xs font-medium text-muted-foreground">Supervisor Name</label>
-          <input
-            id="s-supervisor"
-            v-model="supervisorName"
-            type="text"
-            placeholder="Senior Engineering Lead"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-          />
+          <Label for="s-supervisor" class="text-xs text-muted-foreground">Supervisor Name</Label>
+          <Input id="s-supervisor" v-model="supervisorName" type="text" placeholder="Senior Engineering Lead" class="bg-background" />
         </div>
 
         <div class="space-y-1.5">
-          <label for="s-role" class="block text-xs font-medium text-muted-foreground">Role Title</label>
-          <input
-            id="s-role"
-            v-model="roleTitle"
-            type="text"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-          />
+          <Label for="s-role" class="text-xs text-muted-foreground">Role Title</Label>
+          <Input id="s-role" v-model="roleTitle" type="text" class="bg-background" />
         </div>
 
         <div class="space-y-1.5">
-          <label for="s-start" class="block text-xs font-medium text-muted-foreground">Start Date</label>
-          <input
-            id="s-start"
-            v-model="startDate"
-            type="date"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground"
-          />
+          <Label for="s-start" class="text-xs text-muted-foreground">Start Date</Label>
+          <Input id="s-start" v-model="startDate" type="date" class="bg-background font-mono" />
         </div>
 
         <div class="space-y-1.5">
-          <label for="s-hours" class="block text-xs font-medium text-muted-foreground">
-            Required OJT Hours
-          </label>
-          <input
+          <Label for="s-hours" class="text-xs text-muted-foreground">Required OJT Hours</Label>
+          <Input
             id="s-hours"
             v-model.number="requiredHours"
             type="number"
             min="1"
             max="10000"
             step="1"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground tabular-nums"
+            class="bg-background font-mono tabular-nums"
           />
         </div>
 
         <div class="space-y-1.5">
-          <label for="s-break" class="block text-xs font-medium text-muted-foreground">
-            Default Break (Minutes)
-          </label>
-          <input
+          <Label for="s-break" class="text-xs text-muted-foreground">Default Break (Minutes)</Label>
+          <Input
             id="s-break"
             v-model.number="defaultBreakMinutes"
             type="number"
             min="0"
             max="480"
-            class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground tabular-nums"
+            class="bg-background font-mono tabular-nums"
           />
         </div>
       </div>
 
       <div class="space-y-1.5">
-        <label for="s-tz" class="block text-xs font-medium text-muted-foreground">Workday Timezone</label>
+        <Label for="s-tz" class="text-xs text-muted-foreground">Workday Timezone</Label>
         <select
           id="s-tz"
           v-model="timezone"
-          class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground"
+          class="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm text-foreground"
         >
           <option v-for="tz in commonTimezones" :key="tz" :value="tz">{{ tz }}</option>
         </select>
       </div>
 
       <div class="flex justify-end pt-2">
-        <button
-          type="submit"
-          :disabled="saving"
-          class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
-        >
+        <Button type="submit" size="sm" :disabled="saving" class="cursor-pointer">
           {{ saving ? 'Saving...' : 'Save Settings' }}
-        </button>
+        </Button>
       </div>
     </form>
-  </div>
+  </BlurFade>
 </template>

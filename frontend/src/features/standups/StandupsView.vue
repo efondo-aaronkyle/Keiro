@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { Copy, Download, Trash2 } from 'lucide-vue-next'
-import { onMounted, ref } from 'vue'
+import { CheckSquare, Copy, Download, Trash2 } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import type { LocalStandupEntry } from '@/db/keiro-db'
 import { standupRepo } from '@/db/repositories'
 import { downloadStandupMarkdown, formatStandupForClipboard } from '@/lib/reports'
@@ -23,6 +30,14 @@ const yesterday = ref<string>('')
 const today = ref<string>('')
 const blockers = ref<string>('')
 const exporting = ref<boolean>(false)
+
+const deleteTargetId = ref<string | null>(null)
+const deleteDialogOpen = computed<boolean>({
+  get: () => deleteTargetId.value !== null,
+  set: (val) => {
+    if (!val) deleteTargetId.value = null
+  },
+})
 
 async function loadEntries(): Promise<void> {
   entries.value = await standupRepo.listActive()
@@ -73,12 +88,14 @@ async function handleExportMarkdownFile(): Promise<void> {
   if (ok) {
     toast.success('Standup Markdown exported.')
   } else {
-    toast.error('Export failed — verify MarkdownStandupExporter is implemented.')
+    toast.error('Unable to export Markdown report.')
   }
 }
 
-async function handleDelete(id: string): Promise<void> {
-  await standupRepo.softDelete(id)
+async function confirmDelete(): Promise<void> {
+  if (!deleteTargetId.value) return
+  await standupRepo.softDelete(deleteTargetId.value)
+  deleteTargetId.value = null
   toast.success('Standup deleted.')
   await loadEntries()
   void syncStore.syncNow()
@@ -90,25 +107,25 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-heading text-2xl font-semibold tracking-tight">Daily Standups</h1>
-        <p class="text-sm text-muted-foreground">
-          Capture Yesterday, Today, and Blockers offline — copy or export to Markdown anytime.
-        </p>
-      </div>
-
-      <button
-        type="button"
-        :disabled="exporting"
-        class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50 cursor-pointer"
-        @click="handleExportMarkdownFile"
-      >
-        <Download class="h-3.5 w-3.5" />
-        {{ exporting ? 'Exporting...' : 'Export .md' }}
-      </button>
-    </div>
+  <BlurFade class="space-y-6">
+    <PageHeader
+      title="Daily Standups"
+      subtitle="Capture Yesterday, Today, and Blockers offline — copy or export to Markdown anytime."
+    >
+      <template #actions>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          :disabled="exporting"
+          class="cursor-pointer"
+          @click="handleExportMarkdownFile"
+        >
+          <Download class="h-3.5 w-3.5" />
+          {{ exporting ? 'Exporting...' : 'Export .md' }}
+        </Button>
+      </template>
+    </PageHeader>
 
     <!-- Capture Form -->
     <form class="rounded-xl border border-border bg-card p-5 space-y-4" @submit.prevent="handleSave">
@@ -124,50 +141,39 @@ onMounted(() => {
 
       <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div class="space-y-1.5">
-          <label for="std-yesterday" class="block text-xs font-medium text-muted-foreground">
-            Yesterday
-          </label>
-          <textarea
+          <Label for="std-yesterday" class="text-xs text-muted-foreground">Yesterday</Label>
+          <Textarea
             id="std-yesterday"
             v-model="yesterday"
             rows="3"
             placeholder="What did you ship or learn?"
-            class="w-full rounded-lg border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground"
+            class="bg-background text-sm"
           />
         </div>
         <div class="space-y-1.5">
-          <label for="std-today" class="block text-xs font-medium text-muted-foreground">
-            Today
-          </label>
-          <textarea
+          <Label for="std-today" class="text-xs text-muted-foreground">Today</Label>
+          <Textarea
             id="std-today"
             v-model="today"
             rows="3"
             placeholder="What is your top priority today?"
-            class="w-full rounded-lg border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground"
+            class="bg-background text-sm"
           />
         </div>
         <div class="space-y-1.5">
-          <label for="std-blockers" class="block text-xs font-medium text-muted-foreground">
-            Blockers
-          </label>
-          <textarea
+          <Label for="std-blockers" class="text-xs text-muted-foreground">Blockers</Label>
+          <Textarea
             id="std-blockers"
             v-model="blockers"
             rows="3"
             placeholder="None, or waiting on PR review..."
-            class="w-full rounded-lg border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground"
+            class="bg-background text-sm"
           />
         </div>
       </div>
 
       <div class="flex justify-end">
-        <button
-          type="submit"
-          class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-        >
-          Save Standup
-        </button>
+        <Button type="submit" size="sm" class="cursor-pointer">Save Standup</Button>
       </div>
     </form>
 
@@ -181,22 +187,26 @@ onMounted(() => {
         <div class="flex items-center justify-between gap-2 border-b border-border pb-3">
           <span class="font-mono text-sm font-semibold tabular-nums">{{ entry.entry_date }}</span>
           <div class="flex items-center gap-1.5">
-            <button
+            <Button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+              variant="outline"
+              size="sm"
+              class="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
               @click="handleCopyMarkdown(entry)"
             >
               <Copy class="h-3 w-3" />
               Copy MD
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               aria-label="Delete standup"
-              class="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-              @click="handleDelete(entry.id)"
+              class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
+              @click="deleteTargetId = entry.id"
             >
               <Trash2 class="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -216,12 +226,21 @@ onMounted(() => {
         </div>
       </article>
 
-      <div
+      <EmptyState
         v-if="entries.length === 0"
-        class="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground"
+        title="No standups logged yet"
+        description="Write your first daily update above — it saves instantly offline and syncs on reconnect."
       >
-        No standups logged yet. Write your first entry above — it saves instantly even offline.
-      </div>
+        <template #icon><CheckSquare class="h-4 w-4" /></template>
+      </EmptyState>
     </div>
-  </div>
+
+    <ConfirmDialog
+      v-model:open="deleteDialogOpen"
+      title="Delete standup entry?"
+      description="This standup log will be removed locally and soft-deleted across your synced devices."
+      confirm-label="Delete Standup"
+      @confirm="confirmDelete"
+    />
+  </BlurFade>
 </template>

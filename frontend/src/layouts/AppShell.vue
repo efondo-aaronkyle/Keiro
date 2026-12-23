@@ -5,14 +5,15 @@ import {
   Code2,
   LayoutGrid,
   LogOut,
-  Search,
   Settings,
 } from 'lucide-vue-next'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CommandPalette from '@/components/shared/CommandPalette.vue'
+import ContentSearchButton from '@/components/shared/ContentSearchButton.vue'
 import SyncStatusBadge from '@/components/shared/SyncStatusBadge.vue'
 import ThemeSwitcher from '@/components/shared/ThemeSwitcher.vue'
+import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
 import { useTimerStore } from '@/stores/timer'
@@ -77,19 +78,20 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <button
-          type="button"
-          class="hidden lg:flex w-full items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground cursor-pointer"
-          @click="paletteOpen = true"
-        >
-          <span class="flex items-center gap-2">
-            <Search class="h-3.5 w-3.5" />
-            Quick jump...
-          </span>
-          <kbd class="rounded border border-border bg-accent px-1.5 py-0.5 font-mono text-[11px]">
-            Ctrl K
-          </kbd>
-        </button>
+        <!-- Nuxt UI ContentSearchButton pattern: full on Desktop, collapsed icon on iPad rail -->
+        <div class="flex justify-center">
+          <ContentSearchButton
+            label="Search..."
+            class="hidden lg:inline-flex"
+            @click="paletteOpen = true"
+          />
+          <ContentSearchButton
+            collapsed
+            label="Search..."
+            class="inline-flex lg:hidden"
+            @click="paletteOpen = true"
+          />
+        </div>
 
         <nav class="space-y-1" aria-label="Primary navigation">
           <RouterLink
@@ -124,15 +126,17 @@ onUnmounted(() => {
               {{ authStore.user?.email }}
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
             aria-label="Log out"
             title="Log out"
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+            class="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
             @click="handleLogout"
           >
             <LogOut class="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
       </div>
     </aside>
@@ -156,7 +160,13 @@ onUnmounted(() => {
           {{ authStore.user?.internship_profile?.company_name || 'Personal Workspace' }}
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
+          <ContentSearchButton
+            collapsed
+            label="Search..."
+            class="md:hidden h-8 w-8"
+            @click="paletteOpen = true"
+          />
           <RouterLink
             v-if="timerStore.isClockedIn"
             to="/dtr"
