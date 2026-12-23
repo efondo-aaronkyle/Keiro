@@ -28,4 +28,10 @@ export default tseslint.config(
       'vue/html-self-closing': 'off',
     },
   },
+  {
+    files: ['src/components/ui/**/*.vue'],
+    rules: {
+      'vue/require-default-prop': 'off',
+    },
+  },
 )
