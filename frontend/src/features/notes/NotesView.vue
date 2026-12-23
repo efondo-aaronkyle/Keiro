@@ -42,12 +42,14 @@ const category = ref<LocalDevNote['category']>('til')
 const contentMarkdown = ref<string>('')
 const isPinned = ref<boolean>(false)
 
-const deleteTargetId = ref<string | null>(null)
-const deleteDialogOpen = computed<boolean>({
-  get: () => deleteTargetId.value !== null,
-  set: (val) => {
-    if (!val) deleteTargetId.value = null
-  },
+const deleteDialogOpen = ref<boolean>(false)
+const deleteTarget = ref<LocalDevNote | null>(null)
+
+const deleteDescription = computed<string>(() => {
+  if (!deleteTarget.value) {
+    return "This note will be permanently removed. This can't be undone."
+  }
+  return `Remove "${deleteTarget.value.title}" from your saved notes. This can't be undone.`
 })
 
 const categories: Array<{ value: 'all' | LocalDevNote['category']; label: string }> = [
@@ -128,11 +130,12 @@ async function handleSave(): Promise<void> {
 }
 
 async function confirmDelete(): Promise<void> {
-  if (!deleteTargetId.value) return
-  const target = deleteTargetId.value
-  await devNoteRepo.softDelete(target)
-  deleteTargetId.value = null
-  if (selectedId.value === target) {
+  const target = deleteTarget.value
+  if (!target) return
+  deleteDialogOpen.value = false
+  await new Promise((resolve) => setTimeout(resolve, 130))
+  await devNoteRepo.softDelete(target.id)
+  if (selectedId.value === target.id) {
     startNewNote(false)
   }
   toast.success('Note deleted.')
@@ -225,7 +228,7 @@ onMounted(() => {
         </div>
 
         <ScrollArea v-else class="[&_[data-slot=scroll-area-viewport]]:lg:max-h-[540px]">
-          <ul v-auto-animate class="space-y-2 pr-1">
+          <ul v-auto-animate="{ duration: 220, easing: 'ease-out' }" class="space-y-2 pr-1">
             <li v-for="note in filteredNotes" :key="note.id">
               <button
                 type="button"
@@ -307,7 +310,15 @@ onMounted(() => {
               size="icon-sm"
               aria-label="Delete note"
               class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-              @click="deleteTargetId = selectedId"
+              @click="
+                () => {
+                  const found = notes.find((n) => n.id === selectedId)
+                  if (found) {
+                    deleteTarget = found
+                    deleteDialogOpen = true
+                  }
+                }
+              "
             >
               <Trash2 class="h-3.5 w-3.5" />
             </Button>
@@ -362,9 +373,9 @@ onMounted(() => {
 
     <ConfirmDialog
       v-model:open="deleteDialogOpen"
-      title="Delete note?"
-      description="This note will be deleted from this device and synced across your other devices."
-      confirm-label="Delete Note"
+      title="Delete this note?"
+      :description="deleteDescription"
+      confirm-label="Delete"
       @confirm="confirmDelete"
     />
   </BlurFade>

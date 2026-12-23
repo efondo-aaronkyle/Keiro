@@ -56,12 +56,19 @@ const periodFilter = ref<'all' | 'week' | 'month' | 'custom'>('all')
 const manualDialogOpen = ref<boolean>(false)
 
 // Delete confirmation dialog state
-const deleteTargetId = ref<string | null>(null)
-const deleteDialogOpen = computed<boolean>({
-  get: () => deleteTargetId.value !== null,
-  set: (val) => {
-    if (!val) deleteTargetId.value = null
-  },
+const deleteDialogOpen = ref<boolean>(false)
+const deleteTarget = ref<LocalTimeLog | null>(null)
+const deletingRowId = ref<string | null>(null)
+
+const deleteDescription = computed<string>(() => {
+  if (!deleteTarget.value) {
+    return "This shift will be permanently removed. This can't be undone."
+  }
+  const { main } = formatDisplayDate(deleteTarget.value.work_date)
+  const duration = deleteTarget.value.clock_out_at
+    ? formatDurationMinutes(deleteTarget.value.duration_minutes)
+    : 'active shift'
+  return `Remove ${main} (${duration}) from your Daily Time Record. This can't be undone.`
 })
 
 // Edit shift dialog state
@@ -388,7 +395,8 @@ const columns: ColumnDef<LocalTimeLog, unknown>[] = [
                 'aria-label': 'Delete shift',
                 class: 'text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer',
                 onClick: () => {
-                  deleteTargetId.value = row.original.id
+                  deleteTarget.value = row.original
+                  deleteDialogOpen.value = true
                 },
               },
               () => h(Trash2, { class: 'h-3.5 w-3.5' }),
@@ -425,7 +433,7 @@ async function handleClockIn(): Promise<void> {
 async function handleClockOut(): Promise<void> {
   await timerStore.clockOut(clockOutSummary.value, clockOutBreak.value)
   clockOutSummary.value = ''
-  toast.success('Shift saved to your DTR.')
+  toast.success('Shift saved to your Daily Time Record.')
   await loadLogs()
 }
 
@@ -503,9 +511,15 @@ async function handleSaveEdit(): Promise<void> {
 }
 
 async function confirmDelete(): Promise<void> {
-  if (!deleteTargetId.value) return
-  await timeLogRepo.softDelete(deleteTargetId.value)
-  deleteTargetId.value = null
+  const target = deleteTarget.value
+  if (!target) return
+  deleteDialogOpen.value = false
+  // Wait for Dialog fade-out, then smoothly animate the table row out before removing
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  deletingRowId.value = target.id
+  await new Promise((resolve) => setTimeout(resolve, 210))
+  await timeLogRepo.softDelete(target.id)
+  deletingRowId.value = null
   toast.success('Shift deleted.')
   await loadLogs()
   void syncStore.syncNow()
@@ -513,7 +527,7 @@ async function confirmDelete(): Promise<void> {
 
 async function handleExportPdf(): Promise<void> {
   if (!syncStore.isOnline) {
-    toast.error('Connect to the internet to download your DTR PDF.')
+    toast.error('Connect to the internet to download your timesheet PDF.')
     return
   }
 
@@ -523,7 +537,7 @@ async function handleExportPdf(): Promise<void> {
   exporting.value = false
 
   if (ok) {
-    toast.success('DTR PDF downloaded.')
+    toast.success('Daily Time Record PDF downloaded.')
   } else {
     toast.error('Unable to generate PDF right now.')
   }
@@ -537,8 +551,8 @@ onMounted(() => {
 <template>
   <BlurFade class="space-y-6">
     <PageHeader
-      title="OJT Time & DTR"
-      subtitle="Track your daily work hours, breaks, and download your official DTR PDF."
+      title="Daily Time Record"
+      subtitle="Track your daily work hours, breaks, and download your printable timesheet PDF."
     >
       <template #actions>
         <Button
@@ -647,7 +661,7 @@ onMounted(() => {
       <div class="p-5 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="space-y-1">
-            <p class="text-xs font-medium text-muted-foreground">OJT Hours Progress</p>
+            <p class="text-xs font-medium text-muted-foreground">Internship Hours</p>
             <p class="font-mono text-2xl font-semibold tracking-tight tabular-nums">
               <CountUp :to="completedMinutes" :formatter="formatDurationMinutes" />
               <span class="ml-1.5 text-sm font-normal text-muted-foreground">
@@ -736,74 +750,78 @@ onMounted(() => {
               </Button>
             </TooltipTrigger>
             <TooltipContent class="text-xs">
-              Download printable DTR PDF for selected dates
+              Download printable timesheet PDF for selected dates
             </TooltipContent>
           </Tooltip>
         </div>
       </div>
 
-      <div v-if="loading" class="p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <Skeleton class="h-8 w-56" />
-          <Skeleton class="h-4 w-16" />
-        </div>
-        <div class="space-y-2 border-t border-border pt-3">
-          <div
-            v-for="idx in 4"
-            :key="idx"
-            class="grid grid-cols-12 items-center gap-3 py-1.5"
-          >
-            <Skeleton class="col-span-2 h-4" />
-            <Skeleton class="col-span-2 h-4" />
-            <Skeleton class="col-span-1 h-4" />
-            <Skeleton class="col-span-2 h-4" />
-            <Skeleton class="col-span-4 h-4" />
-            <Skeleton class="col-span-1 h-4" />
+      <Transition name="keiro-page" mode="out-in">
+        <div v-if="loading" key="loading" class="p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <Skeleton class="h-8 w-56" />
+            <Skeleton class="h-4 w-16" />
           </div>
-        </div>
-      </div>
-
-      <div v-else-if="logs.length === 0" class="p-4">
-        <EmptyState
-          title="No shifts logged yet"
-          description="Tap Clock In to start a live timer or Log Past Shift to add earlier OJT hours."
-        >
-          <template #icon><Clock class="h-4 w-4" /></template>
-        </EmptyState>
-      </div>
-
-      <DataTable
-        v-else
-        :columns="columns"
-        :data="filteredLogs"
-        :get-row-id="(row) => row.id"
-        item-label="shift"
-        search-placeholder="Search dates or notes..."
-        :page-size="10"
-      >
-        <template #filters>
-          <div class="inline-flex items-center rounded-md border border-border bg-background p-0.5">
-            <button
-              v-for="opt in [
-                { value: 'all', label: 'All' },
-                { value: 'week', label: 'This Week' },
-                { value: 'month', label: 'This Month' },
-              ] as const"
-              :key="opt.value"
-              type="button"
-              class="rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
-              :class="
-                periodFilter === opt.value
-                  ? 'bg-accent text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              "
-              @click="selectPeriodTab(opt.value)"
+          <div class="space-y-2 border-t border-border pt-3">
+            <div
+              v-for="idx in 4"
+              :key="idx"
+              class="grid grid-cols-12 items-center gap-3 py-1.5"
             >
-              {{ opt.label }}
-            </button>
+              <Skeleton class="col-span-2 h-4" />
+              <Skeleton class="col-span-2 h-4" />
+              <Skeleton class="col-span-1 h-4" />
+              <Skeleton class="col-span-2 h-4" />
+              <Skeleton class="col-span-4 h-4" />
+              <Skeleton class="col-span-1 h-4" />
+            </div>
           </div>
-        </template>
-      </DataTable>
+        </div>
+
+        <div v-else-if="logs.length === 0" key="empty" class="p-4">
+          <EmptyState
+            title="No shifts logged yet"
+            description="Tap Clock In to start a live timer or Log Past Shift to add earlier hours."
+          >
+            <template #icon><Clock class="h-4 w-4" /></template>
+          </EmptyState>
+        </div>
+
+        <DataTable
+          v-else
+          key="table"
+          :columns="columns"
+          :data="filteredLogs"
+          :get-row-id="(row) => row.id"
+          :exiting-row-id="deletingRowId"
+          item-label="shift"
+          search-placeholder="Search dates or notes..."
+          :page-size="10"
+        >
+          <template #filters>
+            <div class="inline-flex items-center rounded-md border border-border bg-background p-0.5">
+              <button
+                v-for="opt in [
+                  { value: 'all', label: 'All' },
+                  { value: 'week', label: 'This Week' },
+                  { value: 'month', label: 'This Month' },
+                ] as const"
+                :key="opt.value"
+                type="button"
+                class="rounded px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+                :class="
+                  periodFilter === opt.value
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                "
+                @click="selectPeriodTab(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </template>
+        </DataTable>
+      </Transition>
     </section>
 
     <!-- Log Past Shift Dialog (with presets & transparent hours breakdown) -->
@@ -896,7 +914,7 @@ onMounted(() => {
               id="m-note"
               v-model="manualSummary"
               type="text"
-              placeholder="Accomplishment note for DTR..."
+              placeholder="Brief note of what you worked on..."
               class="bg-background"
             />
           </div>
@@ -1007,7 +1025,7 @@ onMounted(() => {
               id="edit-summary"
               v-model="editSummary"
               type="text"
-              placeholder="Summary shown on your official DTR..."
+              placeholder="Summary shown on your printable timesheet..."
               class="bg-background"
             />
           </div>
@@ -1059,9 +1077,9 @@ onMounted(() => {
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
       v-model:open="deleteDialogOpen"
-      title="Delete shift record?"
-      description="This shift will be deleted from this device and synced across your other devices."
-      confirm-label="Delete Shift"
+      title="Delete this shift?"
+      :description="deleteDescription"
+      confirm-label="Delete"
       @confirm="confirmDelete"
     />
   </BlurFade>

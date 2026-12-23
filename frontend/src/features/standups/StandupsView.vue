@@ -34,12 +34,14 @@ const today = ref<string>('')
 const blockers = ref<string>('')
 const exporting = ref<boolean>(false)
 
-const deleteTargetId = ref<string | null>(null)
-const deleteDialogOpen = computed<boolean>({
-  get: () => deleteTargetId.value !== null,
-  set: (val) => {
-    if (!val) deleteTargetId.value = null
-  },
+const deleteDialogOpen = ref<boolean>(false)
+const deleteTarget = ref<LocalStandupEntry | null>(null)
+
+const deleteDescription = computed<string>(() => {
+  if (!deleteTarget.value) {
+    return "This standup will be permanently removed. This can't be undone."
+  }
+  return `Remove your standup from ${deleteTarget.value.entry_date}. This can't be undone.`
 })
 
 async function loadEntries(showSkeleton = false): Promise<void> {
@@ -100,9 +102,11 @@ async function handleExportMarkdownFile(): Promise<void> {
 }
 
 async function confirmDelete(): Promise<void> {
-  if (!deleteTargetId.value) return
-  await standupRepo.softDelete(deleteTargetId.value)
-  deleteTargetId.value = null
+  const target = deleteTarget.value
+  if (!target) return
+  deleteDialogOpen.value = false
+  await new Promise((resolve) => setTimeout(resolve, 130))
+  await standupRepo.softDelete(target.id)
   toast.success('Standup deleted.')
   await loadEntries()
   void syncStore.syncNow()
@@ -204,7 +208,7 @@ onMounted(() => {
     </div>
 
     <!-- Standup Feed -->
-    <div v-else v-auto-animate class="space-y-3">
+    <div v-else v-auto-animate="{ duration: 220, easing: 'ease-out' }" class="space-y-3">
       <article
         v-for="entry in entries"
         :key="entry.id"
@@ -229,7 +233,12 @@ onMounted(() => {
               size="icon-sm"
               aria-label="Delete standup"
               class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-              @click="deleteTargetId = entry.id"
+              @click="
+                () => {
+                  deleteTarget = entry
+                  deleteDialogOpen = true
+                }
+              "
             >
               <Trash2 class="h-3.5 w-3.5" />
             </Button>
@@ -263,9 +272,9 @@ onMounted(() => {
 
     <ConfirmDialog
       v-model:open="deleteDialogOpen"
-      title="Delete standup?"
-      description="This standup will be deleted from this device and synced across your other devices."
-      confirm-label="Delete Standup"
+      title="Delete this standup?"
+      :description="deleteDescription"
+      confirm-label="Delete"
       @confirm="confirmDelete"
     />
   </BlurFade>
