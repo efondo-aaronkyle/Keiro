@@ -1,0 +1,60 @@
+import type { LocalStandupEntry } from '@/db/keiro-db'
+import { getStoredToken } from '@/lib/api-client'
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:8001/api/v1'
+
+async function downloadAuthenticatedFile(path: string, fallbackName: string): Promise<boolean> {
+  const token = getStoredToken()
+  if (!token || !navigator.onLine) {
+    return false
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+
+  if (!response.ok) {
+    return false
+  }
+
+  const blob = await response.blob()
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const match = disposition.match(/filename="?([^"]+)"?/)
+  const filename = match?.[1] ?? fallbackName
+
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+
+  return true
+}
+
+export function downloadDtrPdf(fromDate: string, toDate: string): Promise<boolean> {
+  const params = new URLSearchParams({ from: fromDate, to: toDate })
+  return downloadAuthenticatedFile(`/reports/dtr.pdf?${params.toString()}`, `keiro-dtr-${fromDate}.pdf`)
+}
+
+export function downloadStandupMarkdown(fromDate: string, toDate: string): Promise<boolean> {
+  const params = new URLSearchParams({ from: fromDate, to: toDate })
+  return downloadAuthenticatedFile(
+    `/reports/standup.md?${params.toString()}`,
+    `keiro-standup-${fromDate}.md`,
+  )
+}
+
+export function formatStandupForClipboard(entry: LocalStandupEntry): string {
+  return [
+    `**Daily Standup — ${entry.entry_date}**`,
+    `- **Yesterday:** ${entry.yesterday.trim() || 'None'}`,
+    `- **Today:** ${entry.today.trim() || 'None'}`,
+    `- **Blockers:** ${entry.blockers.trim() || 'None'}`,
+  ].join('\n')
+}

@@ -166,6 +166,19 @@ export const authApi = {
   },
 }
 
+export const profileApi = {
+  get(): Promise<ApiResult<InternshipProfileDto>> {
+    return apiRequest<InternshipProfileDto>('/profile')
+  },
+
+  update(payload: Partial<Omit<InternshipProfileDto, 'id' | 'client_updated_at'>>): Promise<ApiResult<InternshipProfileDto>> {
+    return apiRequest<InternshipProfileDto>('/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+}
+
 export const syncApi = {
   push(mutations: SyncPushMutationDto[]): Promise<ApiResult<SyncPushResponse>> {
     return apiRequest<SyncPushResponse>('/sync', {
