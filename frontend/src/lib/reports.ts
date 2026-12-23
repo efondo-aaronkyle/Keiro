@@ -51,10 +51,15 @@ export function downloadStandupMarkdown(fromDate: string, toDate: string): Promi
 }
 
 export function formatStandupForClipboard(entry: LocalStandupEntry): string {
+  const parsed = new Date(`${entry.entry_date}T12:00:00`)
+  const dateLabel = Number.isNaN(parsed.getTime())
+    ? entry.entry_date
+    : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
   return [
-    `**Daily Standup — ${entry.entry_date}**`,
-    `- **Yesterday:** ${entry.yesterday.trim() || 'None'}`,
-    `- **Today:** ${entry.today.trim() || 'None'}`,
-    `- **Blockers:** ${entry.blockers.trim() || 'None'}`,
+    `Daily Standup — ${dateLabel}`,
+    `Yesterday: ${entry.yesterday.trim() || 'None'}`,
+    `Today: ${entry.today.trim() || 'None'}`,
+    `Blockers: ${entry.blockers.trim() || 'None'}`,
   ].join('\n')
 }

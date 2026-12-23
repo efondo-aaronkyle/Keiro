@@ -32,6 +32,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
 
     // Log a daily standup while offline
     await page.getByRole('link', { name: 'Standups' }).click()
+    await page.getByRole('button', { name: /New Standup/i }).first().click()
     await page.getByLabel('Yesterday').fill('Built Phase 4 DTR module')
     await page.getByLabel('Today').fill('Verify Playwright offline sync')
     await page.getByRole('button', { name: 'Save Standup' }).click()
