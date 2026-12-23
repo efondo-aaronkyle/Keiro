@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InternshipProfileController;
+use App\Http\Controllers\Api\V1\SyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -21,5 +22,10 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/profile', [InternshipProfileController::class, 'show'])->name('api.v1.profile.show');
         Route::put('/profile', [InternshipProfileController::class, 'update'])->name('api.v1.profile.update');
+
+        Route::middleware('throttle:sync')->group(function (): void {
+            Route::post('/sync', [SyncController::class, 'push'])->name('api.v1.sync.push');
+            Route::get('/sync', [SyncController::class, 'pull'])->name('api.v1.sync.pull');
+        });
     });
 });
