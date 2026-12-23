@@ -137,7 +137,7 @@ onUnmounted(() => {
             <SidebarMenuButton
               size="lg"
               as-child
-              tooltip="Keiro · OJT Fieldbook"
+              tooltip="Keiro · OJT & Intern Log"
               class="hover:bg-sidebar-accent/70 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
             >
               <RouterLink to="/" class="flex items-center gap-2.5">
@@ -148,7 +148,7 @@ onUnmounted(() => {
                 </div>
                 <div class="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span class="truncate font-heading text-sm font-semibold tracking-tight">Keiro</span>
-                  <span class="truncate text-xs text-muted-foreground">OJT Fieldbook</span>
+                  <span class="truncate text-xs text-muted-foreground">OJT &amp; Intern Log</span>
                 </div>
               </RouterLink>
             </SidebarMenuButton>
@@ -314,7 +314,7 @@ onUnmounted(() => {
                 <LogOut class="size-3.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="right" class="text-xs">Log out &amp; clear local data</TooltipContent>
+            <TooltipContent side="right" class="text-xs">Log out</TooltipContent>
           </Tooltip>
         </div>
 
@@ -322,7 +322,7 @@ onUnmounted(() => {
         <SidebarMenu class="hidden group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:items-center">
           <SidebarMenuItem class="flex justify-center">
             <SidebarMenuButton
-              tooltip="Log out & clear local data"
+              tooltip="Log out"
               aria-label="Log out"
               class="cursor-pointer justify-center gap-0 text-muted-foreground hover:text-foreground"
               @click="handleLogout"

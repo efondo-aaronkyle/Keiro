@@ -69,11 +69,11 @@ async function handleSubmit(): Promise<void> {
           <h1 class="font-heading text-2xl font-semibold tracking-tight">
             <BlurText
               :key="mode"
-              :text="mode === 'login' ? 'Sign in to Keiro' : 'Create your fieldbook'"
+              :text="mode === 'login' ? 'Sign in to Keiro' : 'Create your account'"
             />
           </h1>
           <p class="text-sm text-muted-foreground">
-            Offline-first OJT tracker, standups, and engineering journal.
+            Track your OJT hours, daily standups, and notes — online or offline.
           </p>
         </div>
 

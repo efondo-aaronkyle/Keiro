@@ -40,7 +40,7 @@ const staticCommands: CommandItem[] = [
     id: 'overview',
     group: 'Navigation & Actions',
     label: 'Go to Overview',
-    hint: 'Dashboard & velocity chart',
+    hint: 'Hours summary & weekly chart',
     icon: 'overview',
     action: () => void router.push('/'),
   },
@@ -64,7 +64,7 @@ const staticCommands: CommandItem[] = [
     id: 'notes',
     group: 'Navigation & Actions',
     label: 'Go to Bug & TIL Journal',
-    hint: 'Offline Markdown notes',
+    hint: 'Saved Markdown notes',
     icon: 'notes',
     action: () => void router.push('/notes'),
   },
@@ -79,8 +79,8 @@ const staticCommands: CommandItem[] = [
   {
     id: 'sync',
     group: 'Navigation & Actions',
-    label: 'Sync Offline Outbox Now',
-    hint: 'Push & pull with Laravel',
+    label: 'Sync Data Now',
+    hint: 'Update across all devices',
     icon: 'sync',
     action: () => void syncStore.syncNow(),
   },
@@ -181,7 +181,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
             ref="inputRef"
             v-model="query"
             type="text"
-            placeholder="Search pages, actions, or offline Bug & TIL notes..."
+            placeholder="Search pages, actions, or saved notes..."
             class="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             @keydown="onInputKeydown"
           />
@@ -226,7 +226,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape))
           class="flex items-center justify-between border-t border-border bg-background/50 px-4 py-2 font-mono text-[11px] text-muted-foreground"
         >
           <span>↑↓ navigate · ↵ select · esc close</span>
-          <span>{{ notes.length }} offline notes indexed</span>
+          <span>{{ notes.length === 1 ? '1 saved note' : `${notes.length} saved notes` }}</span>
         </div>
       </div>
     </div>

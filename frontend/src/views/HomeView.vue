@@ -196,7 +196,7 @@ onMounted(() => {
             :badge="`${completionPercent}%`"
             :progress-percent="completionPercent"
             :summary="logs.length === 1 ? '1 shift logged' : `${logs.length} shifts logged`"
-            :hint="`Target: ${formatDurationMinutes(requiredMinutes)}`"
+            :hint="`Goal: ${formatDurationMinutes(requiredMinutes)}`"
           >
             <template #icon><Clock class="size-3" /></template>
           </StatCard>
@@ -208,9 +208,9 @@ onMounted(() => {
             to="/dtr"
             :numeric-value="remainingMinutes"
             :formatter="formatDurationMinutes"
-            :badge="`~${estimatedDaysLeft}d`"
-            summary="At 8h daily pace"
-            :hint="`Goal: ${formatDurationMinutes(requiredMinutes)}`"
+            :badge="estimatedDaysLeft === 1 ? '~1 day' : `~${estimatedDaysLeft} days`"
+            summary="At 8 hours per day"
+            :hint="`Out of ${formatDurationMinutes(requiredMinutes)} total`"
           >
             <template #icon><Hourglass class="size-3" /></template>
           </StatCard>
@@ -222,9 +222,9 @@ onMounted(() => {
             to="/standups"
             :numeric-value="standupStreak"
             :suffix="standupStreak === 1 ? 'day' : 'days'"
-            :badge="standupStreak > 0 ? 'Active' : 'Idle'"
-            :summary="`${standups.length} total standups`"
-            hint="Daily engineering check-ins"
+            :badge="standupStreak > 0 ? 'Active' : 'Start'"
+            :summary="standups.length === 1 ? '1 standup logged' : `${standups.length} standups logged`"
+            hint="Daily progress check-ins"
           >
             <template #icon><Flame class="size-3" /></template>
           </StatCard>
@@ -235,9 +235,9 @@ onMounted(() => {
             label="Bug & TIL Notes"
             to="/notes"
             :numeric-value="notes.length"
-            badge="Offline"
-            summary="Indexed in Dexie"
-            hint="Searchable anytime (Ctrl+K)"
+            badge="Saved"
+            summary="Stored on this device"
+            hint="Works offline · press Ctrl+K"
           >
             <template #icon><Code2 class="size-3" /></template>
           </StatCard>
@@ -266,7 +266,7 @@ onMounted(() => {
                   <strong class="text-foreground">Today:</strong> {{ latestStandup.today || '—' }}
                 </p>
                 <p v-else class="text-sm text-muted-foreground">
-                  No standup entries yet. Capture today's plan before your daily sync.
+                  No standups yet. Write down what you worked on and your plan for today.
                 </p>
               </div>
 
@@ -298,7 +298,7 @@ onMounted(() => {
                 <div class="flex items-center justify-between gap-2">
                   <h2 class="font-heading text-sm font-semibold flex items-center gap-2">
                     <Code2 class="h-4 w-4 text-muted-foreground" />
-                    Latest Field Note
+                    Latest Note
                   </h2>
                   <Badge v-if="latestNote" variant="secondary" class="font-mono text-[11px] uppercase">
                     {{ latestNote.category }}
@@ -308,7 +308,7 @@ onMounted(() => {
                   {{ latestNote.title }}
                 </p>
                 <p v-else class="text-sm text-muted-foreground">
-                  Document your first debugging breakthrough or code snippet in the Bug &amp; TIL Journal.
+                  Save a bug fix, code snippet, or something new you learned today.
                 </p>
               </div>
 
@@ -317,7 +317,7 @@ onMounted(() => {
                   :to="latestNote ? { path: '/notes', query: { note: latestNote.id } } : '/notes'"
                   class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
                 >
-                  Open Bug &amp; TIL Journal
+                  Open Notes
                   <ArrowRight class="h-3.5 w-3.5" />
                 </RouterLink>
                 <Button

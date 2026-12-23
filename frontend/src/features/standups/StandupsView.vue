@@ -68,7 +68,7 @@ async function handleSave(): Promise<void> {
   yesterday.value = ''
   today.value = ''
   blockers.value = ''
-  toast.success('Standup saved locally.')
+  toast.success('Standup saved.')
   await loadEntries()
   void syncStore.syncNow()
 }
@@ -114,7 +114,7 @@ onMounted(() => {
   <BlurFade class="space-y-6">
     <PageHeader
       title="Daily Standups"
-      subtitle="Capture Yesterday, Today, and Blockers offline — copy or export to Markdown anytime."
+      subtitle="Log what you finished, what you're doing next, and any blockers — works offline and exports to Markdown."
     >
       <template #actions>
         <Button
@@ -256,8 +256,8 @@ onMounted(() => {
 
       <EmptyState
         v-if="entries.length === 0"
-        title="No standups logged yet"
-        description="Write your first daily update above — it saves instantly offline and syncs on reconnect."
+        title="No standups yet"
+        description="Write your first daily update above — it saves offline and syncs when you're back online."
       >
         <template #icon><CheckSquare class="h-4 w-4" /></template>
       </EmptyState>
@@ -265,8 +265,8 @@ onMounted(() => {
 
     <ConfirmDialog
       v-model:open="deleteDialogOpen"
-      title="Delete standup entry?"
-      description="This standup log will be removed locally and soft-deleted across your synced devices."
+      title="Delete standup?"
+      description="This standup will be deleted from this device and synced across your other devices."
       confirm-label="Delete Standup"
       @confirm="confirmDelete"
     />

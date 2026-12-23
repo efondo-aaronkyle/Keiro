@@ -112,7 +112,7 @@ async function handleSave(): Promise<void> {
   })
 
   selectedId.value = saved.id
-  toast.success('Note saved locally.')
+  toast.success('Note saved.')
   await loadNotes()
   void syncStore.syncNow()
 }
@@ -155,7 +155,7 @@ onMounted(() => {
   <BlurFade class="space-y-6">
     <PageHeader
       title="Bug & TIL Journal"
-      subtitle="Offline-searchable engineering notes with sanitized Markdown and Shiki code blocks."
+      subtitle="Save bug fixes, lessons learned, and code snippets — searchable even without internet."
     >
       <template #actions>
         <Button type="button" variant="outline" size="sm" class="cursor-pointer" @click="startNewNote(true)">
@@ -244,7 +244,7 @@ onMounted(() => {
           <li v-if="filteredNotes.length === 0">
             <EmptyState
               title="No matching notes"
-              description="Capture a bug postmortem, code snippet, or TIL in the editor."
+              description="Save a bug fix, code snippet, or lesson learned using the editor on the right."
             >
               <template #icon><Code2 class="h-4 w-4" /></template>
             </EmptyState>
@@ -327,7 +327,7 @@ onMounted(() => {
             v-if="editorMode === 'write'"
             v-model="contentMarkdown"
             rows="12"
-            placeholder="Write in Markdown... Use fenced code blocks like ```php or ```ts for Shiki highlighting."
+            placeholder="Write in Markdown... Wrap code in triple backticks (```php or ```ts) to highlight syntax."
             class="min-h-[260px] bg-background font-mono text-xs leading-relaxed"
           />
 
@@ -349,8 +349,8 @@ onMounted(() => {
 
     <ConfirmDialog
       v-model:open="deleteDialogOpen"
-      title="Delete field note?"
-      description="This note will be removed locally and soft-deleted across your synced devices."
+      title="Delete note?"
+      description="This note will be deleted from this device and synced across your other devices."
       confirm-label="Delete Note"
       @confirm="confirmDelete"
     />

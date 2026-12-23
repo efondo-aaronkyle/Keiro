@@ -235,7 +235,7 @@ async function handleAddManualShift(): Promise<void> {
 
   manualSummary.value = ''
   showManualForm.value = false
-  toast.success('Manual shift saved locally.')
+  toast.success('Past shift saved.')
   await loadLogs()
   void syncStore.syncNow()
 }
@@ -281,7 +281,7 @@ async function confirmDelete(): Promise<void> {
 
 async function handleExportPdf(): Promise<void> {
   if (!syncStore.isOnline) {
-    toast.error('Reconnect online to generate the server PDF DTR.')
+    toast.error('Connect to the internet to download your DTR PDF.')
     return
   }
 
@@ -306,7 +306,7 @@ onMounted(() => {
   <BlurFade class="space-y-6">
     <PageHeader
       title="OJT Time & DTR"
-      subtitle="Offline-first shift logging with integer-minute precision and PDF export."
+      subtitle="Track your daily work hours, breaks, and download your official DTR PDF."
     >
       <template #actions>
         <Button
@@ -389,7 +389,7 @@ onMounted(() => {
     <section v-else class="rounded-xl border border-border bg-card p-5 space-y-3">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <div class="space-y-0.5">
-          <p class="text-xs font-medium text-muted-foreground">Cumulative OJT Progress</p>
+          <p class="text-xs font-medium text-muted-foreground">OJT Hours Progress</p>
           <p class="font-mono text-lg font-semibold tabular-nums">
             {{ formatDurationMinutes(completedMinutes) }}
             <span class="text-sm font-normal text-muted-foreground">
@@ -576,7 +576,7 @@ onMounted(() => {
     <ConfirmDialog
       v-model:open="deleteDialogOpen"
       title="Delete shift record?"
-      description="This shift will be removed locally and soft-deleted across your synced devices."
+      description="This shift will be deleted from this device and synced across your other devices."
       confirm-label="Delete Shift"
       @confirm="confirmDelete"
     />

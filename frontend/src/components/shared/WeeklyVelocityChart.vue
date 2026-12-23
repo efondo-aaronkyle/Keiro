@@ -45,14 +45,14 @@ function targetPercent(minutes: number): number {
   <section class="rounded-xl border border-border bg-card p-5 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="font-heading text-sm font-semibold">7-Day OJT Hours Velocity</h2>
+        <h2 class="font-heading text-sm font-semibold">Hours Logged (Last 7 Days)</h2>
         <p class="text-xs text-muted-foreground font-mono tabular-nums">
           <template v-if="activePoint">
             {{ activePoint.date }} · {{ formatDurationMinutes(activePoint.minutes) }}
-            ({{ targetPercent(activePoint.minutes) }}% of 8h)
+            ({{ targetPercent(activePoint.minutes) }}% of 8h goal)
           </template>
           <template v-else>
-            Hover or tap any day to inspect · 8h daily reference
+            Hover or tap a day to see hours · 8h daily goal
           </template>
         </p>
       </div>

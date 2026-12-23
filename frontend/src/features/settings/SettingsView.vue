@@ -100,7 +100,7 @@ onMounted(() => {
   <BlurFade class="max-w-2xl space-y-6">
     <PageHeader
       title="Internship Settings"
-      subtitle="Configure your OJT target hours, company/supervisor details (used on your DTR PDF), and timezone."
+      subtitle="Set your required OJT hours, company and supervisor details (printed on your DTR PDF), and timezone."
     />
 
     <div
