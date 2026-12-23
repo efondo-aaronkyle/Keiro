@@ -10,6 +10,7 @@ import PageHeader from '@/components/shared/PageHeader.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import type { LocalDevNote } from '@/db/keiro-db'
 import { devNoteRepo } from '@/db/repositories'
@@ -19,6 +20,7 @@ import { useSyncStore } from '@/stores/sync'
 const route = useRoute()
 const syncStore = useSyncStore()
 
+const loading = ref<boolean>(true)
 const notes = ref<LocalDevNote[]>([])
 const searchQuery = ref<string>('')
 const categoryFilter = ref<'all' | LocalDevNote['category']>('all')
@@ -71,6 +73,7 @@ function selectNote(note: LocalDevNote): void {
 }
 
 async function loadNotes(): Promise<void> {
+  loading.value = true
   notes.value = await devNoteRepo.listActive()
 
   const deepLinkId = typeof route.query.note === 'string' ? route.query.note : null
@@ -78,6 +81,7 @@ async function loadNotes(): Promise<void> {
     const match = notes.value.find((n) => n.id === deepLinkId)
     if (match) selectNote(match)
   }
+  loading.value = false
 }
 
 function startNewNote(useBugTemplate = false): void {
@@ -194,7 +198,23 @@ onMounted(() => {
           </button>
         </div>
 
-        <ul v-auto-animate class="space-y-2">
+        <div v-if="loading" class="space-y-2" aria-label="Loading notes">
+          <div
+            v-for="idx in 3"
+            :key="idx"
+            class="rounded-xl border border-border bg-card p-3.5 space-y-2"
+          >
+            <div class="flex items-center justify-between">
+              <Skeleton class="h-4 w-14 rounded-full" />
+              <Skeleton class="h-3 w-3 rounded-sm" />
+            </div>
+            <Skeleton class="h-4 w-3/4" />
+            <Skeleton class="h-3 w-full" />
+            <Skeleton class="h-3 w-2/3" />
+          </div>
+        </div>
+
+        <ul v-else v-auto-animate class="space-y-2">
           <li v-for="note in filteredNotes" :key="note.id">
             <button
               type="button"

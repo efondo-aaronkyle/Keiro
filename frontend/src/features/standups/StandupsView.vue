@@ -8,6 +8,7 @@ import EmptyState from '@/components/shared/EmptyState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import type { LocalStandupEntry } from '@/db/keiro-db'
 import { standupRepo } from '@/db/repositories'
@@ -19,6 +20,7 @@ import { getWorkDateInTimezone } from '@/stores/timer'
 const authStore = useAuthStore()
 const syncStore = useSyncStore()
 
+const loading = ref<boolean>(true)
 const entries = ref<LocalStandupEntry[]>([])
 const todayStr = getWorkDateInTimezone(
   new Date(),
@@ -40,7 +42,9 @@ const deleteDialogOpen = computed<boolean>({
 })
 
 async function loadEntries(): Promise<void> {
+  loading.value = true
   entries.value = await standupRepo.listActive()
+  loading.value = false
 }
 
 async function handleSave(): Promise<void> {
@@ -177,8 +181,32 @@ onMounted(() => {
       </div>
     </form>
 
+    <!-- Exact-Position Standup Feed Skeleton -->
+    <div v-if="loading" class="space-y-3" aria-label="Loading standups">
+      <article
+        v-for="idx in 2"
+        :key="idx"
+        class="rounded-xl border border-border bg-card p-5 space-y-4"
+      >
+        <div class="flex items-center justify-between border-b border-border pb-3">
+          <Skeleton class="h-4 w-28" />
+          <div class="flex items-center gap-2">
+            <Skeleton class="h-7 w-20 rounded-md" />
+            <Skeleton class="h-7 w-7 rounded-md" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div v-for="col in 3" :key="col" class="space-y-2">
+            <Skeleton class="h-3 w-16" />
+            <Skeleton class="h-3.5 w-full" />
+            <Skeleton class="h-3.5 w-2/3" />
+          </div>
+        </div>
+      </article>
+    </div>
+
     <!-- Standup Feed -->
-    <div v-auto-animate class="space-y-3">
+    <div v-else v-auto-animate class="space-y-3">
       <article
         v-for="entry in entries"
         :key="entry.id"

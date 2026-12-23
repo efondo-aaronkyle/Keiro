@@ -2,7 +2,14 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import BlurText from '@/components/motion/BlurText.vue'
+import DotGridBackdrop from '@/components/motion/DotGridBackdrop.vue'
+import SoundToggle from '@/components/shared/SoundToggle.vue'
 import ThemeSwitcher from '@/components/shared/ThemeSwitcher.vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -38,8 +45,10 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div class="min-h-screen bg-background text-foreground keiro-dot-grid flex flex-col">
-    <header class="mx-auto flex w-full max-w-md items-center justify-between px-4 pt-6">
+  <div class="relative min-h-screen bg-background text-foreground flex flex-col">
+    <DotGridBackdrop />
+
+    <header class="relative z-10 mx-auto flex w-full max-w-md items-center justify-between px-4 pt-6">
       <div class="flex items-center gap-2.5">
         <div
           class="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card font-heading text-sm font-bold"
@@ -48,14 +57,20 @@ async function handleSubmit(): Promise<void> {
         </div>
         <span class="font-heading text-sm font-semibold tracking-tight">Keiro</span>
       </div>
-      <ThemeSwitcher />
+      <div class="flex items-center gap-2">
+        <ThemeSwitcher />
+        <SoundToggle />
+      </div>
     </header>
 
-    <main class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-      <div class="rounded-xl border border-border bg-card p-6 space-y-6">
+    <main class="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
+      <BlurFade :y-offset="10" class="rounded-xl border border-border bg-card/95 backdrop-blur-xs p-6 space-y-6">
         <div class="space-y-1.5">
           <h1 class="font-heading text-2xl font-semibold tracking-tight">
-            {{ mode === 'login' ? 'Sign in to Keiro' : 'Create your fieldbook' }}
+            <BlurText
+              :key="mode"
+              :text="mode === 'login' ? 'Sign in to Keiro' : 'Create your fieldbook'"
+            />
           </h1>
           <p class="text-sm text-muted-foreground">
             Offline-first OJT tracker, standups, and engineering journal.
@@ -83,34 +98,34 @@ async function handleSubmit(): Promise<void> {
 
         <form class="space-y-4" @submit.prevent="handleSubmit">
           <div v-if="mode === 'register'" class="space-y-1.5">
-            <label for="name" class="block text-xs font-medium text-muted-foreground">Full Name</label>
-            <input
+            <Label for="name" class="text-xs text-muted-foreground">Full Name</Label>
+            <Input
               id="name"
               v-model="name"
               type="text"
               required
               minlength="2"
               placeholder="Aaron Intern"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+              class="bg-background"
             />
           </div>
 
           <div class="space-y-1.5">
-            <label for="email" class="block text-xs font-medium text-muted-foreground">Email</label>
-            <input
+            <Label for="email" class="text-xs text-muted-foreground">Email</Label>
+            <Input
               id="email"
               v-model="email"
               type="email"
               required
               autocomplete="email"
               placeholder="intern@keiro.local"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+              class="bg-background"
             />
           </div>
 
           <div class="space-y-1.5">
-            <label for="password" class="block text-xs font-medium text-muted-foreground">Password</label>
-            <input
+            <Label for="password" class="text-xs text-muted-foreground">Password</Label>
+            <Input
               id="password"
               v-model="password"
               type="password"
@@ -118,22 +133,22 @@ async function handleSubmit(): Promise<void> {
               minlength="8"
               autocomplete="current-password"
               placeholder="••••••••"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+              class="bg-background"
             />
           </div>
 
           <div v-if="mode === 'register'" class="space-y-1.5">
-            <label for="password_confirmation" class="block text-xs font-medium text-muted-foreground">
+            <Label for="password_confirmation" class="text-xs text-muted-foreground">
               Confirm Password
-            </label>
-            <input
+            </Label>
+            <Input
               id="password_confirmation"
               v-model="passwordConfirmation"
               type="password"
               required
               minlength="8"
               placeholder="••••••••"
-              class="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
+              class="bg-background"
             />
           </div>
 
@@ -145,19 +160,19 @@ async function handleSubmit(): Promise<void> {
             {{ authStore.error.message }}
           </p>
 
-          <button
+          <Button
             type="submit"
             :disabled="authStore.loading"
-            class="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            class="w-full cursor-pointer active:scale-[0.99]"
           >
             {{ authStore.loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account' }}
-          </button>
+          </Button>
         </form>
 
         <p v-if="mode === 'login'" class="text-center font-mono text-xs text-muted-foreground">
           Demo seed: intern@keiro.local / Password123!
         </p>
-      </div>
+      </BlurFade>
     </main>
   </div>
 </template>

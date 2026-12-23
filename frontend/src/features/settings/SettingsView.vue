@@ -6,6 +6,7 @@ import PageHeader from '@/components/shared/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
 import { profileRepo } from '@/db/repositories'
 import { profileApi } from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth'
@@ -14,6 +15,7 @@ import { useSyncStore } from '@/stores/sync'
 const authStore = useAuthStore()
 const syncStore = useSyncStore()
 
+const loading = ref<boolean>(true)
 const profileId = ref<string>(crypto.randomUUID())
 const companyName = ref<string>('')
 const supervisorName = ref<string>('')
@@ -35,10 +37,14 @@ const commonTimezones = [
 ]
 
 async function loadProfile(): Promise<void> {
+  loading.value = true
   const local = await profileRepo.getCurrent()
   const source = local ?? authStore.user?.internship_profile ?? null
 
-  if (!source) return
+  if (!source) {
+    loading.value = false
+    return
+  }
 
   profileId.value = source.id
   companyName.value = source.company_name
@@ -48,6 +54,7 @@ async function loadProfile(): Promise<void> {
   defaultBreakMinutes.value = source.default_break_minutes
   timezone.value = source.timezone || 'Asia/Manila'
   startDate.value = source.start_date ?? ''
+  loading.value = false
 }
 
 async function handleSave(): Promise<void> {
@@ -96,7 +103,27 @@ onMounted(() => {
       subtitle="Configure your OJT target hours, company/supervisor details (used on your DTR PDF), and timezone."
     />
 
-    <form class="rounded-xl border border-border bg-card p-6 space-y-4" @submit.prevent="handleSave">
+    <div
+      v-if="loading"
+      class="rounded-xl border border-border bg-card p-6 space-y-4"
+      aria-label="Loading settings"
+    >
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div v-for="idx in 6" :key="idx" class="space-y-1.5">
+          <Skeleton class="h-3.5 w-28" />
+          <Skeleton class="h-9 w-full rounded-md" />
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <Skeleton class="h-3.5 w-32" />
+        <Skeleton class="h-9 w-full rounded-md" />
+      </div>
+      <div class="flex justify-end pt-2">
+        <Skeleton class="h-8 w-28 rounded-md" />
+      </div>
+    </div>
+
+    <form v-else class="rounded-xl border border-border bg-card p-6 space-y-4" @submit.prevent="handleSave">
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="space-y-1.5">
           <Label for="s-company" class="text-xs text-muted-foreground">Company Name</Label>

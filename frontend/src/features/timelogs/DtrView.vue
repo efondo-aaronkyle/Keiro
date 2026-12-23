@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { ColumnDef } from '@tanstack/vue-table'
 import { Clock, Download, Pencil, Play, Plus, Square, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import DataTable from '@/components/shared/DataTable.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Button } from '@/components/ui/button'
@@ -18,14 +20,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import type { LocalTimeLog } from '@/db/keiro-db'
 import { timeLogRepo } from '@/db/repositories'
 import { calculateOjtCompletionPercent, formatDurationMinutes } from '@/lib/duration'
@@ -93,6 +87,99 @@ const completionPercent = computed<number>(() =>
   calculateOjtCompletionPercent(completedMinutes.value, requiredMinutes.value),
 )
 
+function formatLocalTime(iso: string | null): string {
+  if (!iso) return 'Active'
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+function openEditDialog(log: LocalTimeLog): void {
+  editingLog.value = log
+  editBreak.value = log.break_minutes
+  editSummary.value = log.summary_note
+  editDialogOpen.value = true
+}
+
+const columns: ColumnDef<LocalTimeLog, unknown>[] = [
+  {
+    accessorKey: 'work_date',
+    header: 'Date',
+    cell: ({ row }) =>
+      h('span', { class: 'whitespace-nowrap font-mono tabular-nums' }, row.original.work_date),
+  },
+  {
+    id: 'window',
+    header: 'In / Out',
+    enableSorting: false,
+    cell: ({ row }) =>
+      h(
+        'span',
+        { class: 'whitespace-nowrap font-mono text-muted-foreground tabular-nums' },
+        `${formatLocalTime(row.original.clock_in_at)} – ${formatLocalTime(row.original.clock_out_at)}`,
+      ),
+  },
+  {
+    accessorKey: 'break_minutes',
+    header: 'Break',
+    cell: ({ row }) =>
+      h(
+        'span',
+        { class: 'whitespace-nowrap font-mono text-muted-foreground tabular-nums' },
+        `${row.original.break_minutes}m`,
+      ),
+  },
+  {
+    accessorKey: 'duration_minutes',
+    header: 'Net',
+    cell: ({ row }) =>
+      h(
+        'span',
+        { class: 'whitespace-nowrap font-mono font-semibold tabular-nums' },
+        row.original.clock_out_at ? formatDurationMinutes(row.original.duration_minutes) : 'Running',
+      ),
+  },
+  {
+    accessorKey: 'summary_note',
+    header: 'Accomplishment',
+    enableSorting: false,
+    cell: ({ row }) =>
+      h('span', { class: 'block min-w-[180px] text-foreground' }, row.original.summary_note || '—'),
+  },
+  {
+    id: 'actions',
+    header: () => h('span', { class: 'block text-right' }, 'Actions'),
+    enableSorting: false,
+    cell: ({ row }) =>
+      h('div', { class: 'flex justify-end gap-1' }, [
+        h(
+          Button,
+          {
+            type: 'button',
+            variant: 'ghost',
+            size: 'icon-sm',
+            'aria-label': 'Edit shift',
+            class: 'text-muted-foreground hover:text-foreground cursor-pointer',
+            onClick: () => openEditDialog(row.original),
+          },
+          () => h(Pencil, { class: 'h-3.5 w-3.5' }),
+        ),
+        h(
+          Button,
+          {
+            type: 'button',
+            variant: 'ghost',
+            size: 'icon-sm',
+            'aria-label': 'Delete shift',
+            class: 'text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer',
+            onClick: () => {
+              deleteTargetId.value = row.original.id
+            },
+          },
+          () => h(Trash2, { class: 'h-3.5 w-3.5' }),
+        ),
+      ]),
+  },
+]
+
 async function loadLogs(): Promise<void> {
   loading.value = true
   logs.value = await timeLogRepo.listActive()
@@ -153,13 +240,6 @@ async function handleAddManualShift(): Promise<void> {
   void syncStore.syncNow()
 }
 
-function openEditDialog(log: LocalTimeLog): void {
-  editingLog.value = log
-  editBreak.value = log.break_minutes
-  editSummary.value = log.summary_note
-  editDialogOpen.value = true
-}
-
 async function handleSaveEdit(): Promise<void> {
   if (!editingLog.value) return
 
@@ -217,11 +297,6 @@ async function handleExportPdf(): Promise<void> {
   }
 }
 
-function formatLocalTime(iso: string | null): string {
-  if (!iso) return 'Active'
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-}
-
 onMounted(() => {
   void loadLogs()
 })
@@ -249,7 +324,7 @@ onMounted(() => {
           v-if="!timerStore.isClockedIn"
           type="button"
           size="sm"
-          class="cursor-pointer"
+          class="cursor-pointer active:scale-[0.98]"
           @click="handleClockIn"
         >
           <Play class="h-3.5 w-3.5" />
@@ -296,8 +371,22 @@ onMounted(() => {
       </form>
     </section>
 
-    <!-- OJT Progress Summary -->
-    <section class="rounded-xl border border-border bg-card p-5 space-y-3">
+    <!-- OJT Progress Summary (with exact-position Skeleton) -->
+    <section v-if="loading" class="rounded-xl border border-border bg-card p-5 space-y-3">
+      <div class="flex items-baseline justify-between gap-2">
+        <div class="space-y-1.5">
+          <Skeleton class="h-3.5 w-36" />
+          <Skeleton class="h-6 w-44" />
+        </div>
+        <div class="flex flex-col items-end space-y-1.5">
+          <Skeleton class="h-4 w-12" />
+          <Skeleton class="h-3.5 w-28" />
+        </div>
+      </div>
+      <Skeleton class="h-2 w-full rounded-full" />
+    </section>
+
+    <section v-else class="rounded-xl border border-border bg-card p-5 space-y-3">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <div class="space-y-0.5">
           <p class="text-xs font-medium text-muted-foreground">Cumulative OJT Progress</p>
@@ -368,7 +457,7 @@ onMounted(() => {
       </div>
     </form>
 
-    <!-- PDF Export Bar & Shift Table -->
+    <!-- PDF Export Bar & TanStack Vue DataTable -->
     <section class="rounded-xl border border-border bg-card overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
         <h2 class="font-heading text-sm font-semibold">Shift History</h2>
@@ -401,10 +490,25 @@ onMounted(() => {
         </div>
       </div>
 
-      <div v-if="loading" class="p-4 space-y-2.5">
-        <Skeleton class="h-9 w-full" />
-        <Skeleton class="h-9 w-full" />
-        <Skeleton class="h-9 w-full" />
+      <div v-if="loading" class="p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <Skeleton class="h-8 w-56" />
+          <Skeleton class="h-4 w-16" />
+        </div>
+        <div class="space-y-2 border-t border-border pt-3">
+          <div
+            v-for="idx in 4"
+            :key="idx"
+            class="grid grid-cols-12 items-center gap-3 py-1.5"
+          >
+            <Skeleton class="col-span-2 h-4" />
+            <Skeleton class="col-span-2 h-4" />
+            <Skeleton class="col-span-1 h-4" />
+            <Skeleton class="col-span-2 h-4" />
+            <Skeleton class="col-span-4 h-4" />
+            <Skeleton class="col-span-1 h-4" />
+          </div>
+        </div>
       </div>
 
       <div v-else-if="logs.length === 0" class="p-4">
@@ -416,59 +520,13 @@ onMounted(() => {
         </EmptyState>
       </div>
 
-      <Table v-else class="text-xs">
-        <TableHeader>
-          <TableRow class="bg-background/50 hover:bg-background/50">
-            <TableHead>Date</TableHead>
-            <TableHead>In / Out</TableHead>
-            <TableHead>Break</TableHead>
-            <TableHead>Net</TableHead>
-            <TableHead>Accomplishment</TableHead>
-            <TableHead class="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody v-auto-animate>
-          <TableRow v-for="log in logs" :key="log.id">
-            <TableCell class="whitespace-nowrap font-mono tabular-nums">{{ log.work_date }}</TableCell>
-            <TableCell class="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
-              {{ formatLocalTime(log.clock_in_at) }} – {{ formatLocalTime(log.clock_out_at) }}
-            </TableCell>
-            <TableCell class="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
-              {{ log.break_minutes }}m
-            </TableCell>
-            <TableCell class="whitespace-nowrap font-mono font-semibold tabular-nums">
-              {{ log.clock_out_at ? formatDurationMinutes(log.duration_minutes) : 'Running' }}
-            </TableCell>
-            <TableCell class="min-w-[200px] text-foreground">
-              {{ log.summary_note || '—' }}
-            </TableCell>
-            <TableCell class="whitespace-nowrap text-right">
-              <div class="inline-flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Edit shift"
-                  class="text-muted-foreground hover:text-foreground cursor-pointer"
-                  @click="openEditDialog(log)"
-                >
-                  <Pencil class="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Delete shift"
-                  class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-                  @click="deleteTargetId = log.id"
-                >
-                  <Trash2 class="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+      <DataTable
+        v-else
+        :columns="columns"
+        :data="logs"
+        search-placeholder="Search accomplishments or dates..."
+        :page-size="10"
+      />
     </section>
 
     <!-- Edit Shift Dialog -->
