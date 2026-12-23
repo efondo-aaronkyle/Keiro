@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test'
+
+test.describe('Offline-First Sync & DTR PDF Export', () => {
+  test('logs shift, standup, and bug note offline, then syncs on reconnect and exports PDF', async ({
+    page,
+    context,
+  }) => {
+    const uniqueEmail = `e2e-offline-${Date.now()}@keiro.local`
+
+    // 1. Register fresh user online
+    await page.goto('/login')
+    await page.getByRole('button', { name: 'Register' }).click()
+    await page.getByLabel('Full Name').fill('Offline Tester')
+    await page.getByLabel('Email').fill(uniqueEmail)
+    await page.getByLabel('Password', { exact: true }).fill('StrongPass123!')
+    await page.getByLabel('Confirm Password').fill('StrongPass123!')
+    await page.getByRole('button', { name: 'Create Account' }).click()
+
+    await expect(page.getByRole('heading', { name: /Welcome back, Offline Tester/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible()
+
+    // 2. Simulate Airplane Mode / Offline commute
+    await context.setOffline(true)
+
+    // Log a manual 8h shift while offline
+    await page.getByRole('link', { name: 'OJT & DTR' }).click()
+    await page.getByRole('button', { name: /Log Past Shift/i }).click()
+    await page.getByPlaceholder('Accomplishment note for DTR...').fill('Shipped offline sync E2E')
+    await page.getByRole('button', { name: 'Save Shift' }).click()
+    await expect(page.getByText('Shipped offline sync E2E')).toBeVisible()
+    await expect(page.getByText('08h 00m').first()).toBeVisible()
+
+    // Log a daily standup while offline
+    await page.getByRole('link', { name: 'Standups' }).click()
+    await page.getByLabel('Yesterday').fill('Built Phase 4 DTR module')
+    await page.getByLabel('Today').fill('Verify Playwright offline sync')
+    await page.getByRole('button', { name: 'Save Standup' }).click()
+    await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
+
+    // Log a Bug & TIL note while offline
+    await page.getByRole('link', { name: 'Bug & TIL' }).click()
+    await page.getByPlaceholder(/Note title/i).fill('Docker PHPUnit Isolation Fix')
+    await page
+      .getByPlaceholder(/Write in Markdown/i)
+      .fill('## Fix\n```php\n// Remove DB_CONNECTION override in docker-compose.yml\n```')
+    await page.getByRole('button', { name: 'Save Note' }).click()
+    await expect(page.getByRole('button', { name: /Docker PHPUnit Isolation Fix/i })).toBeVisible()
+
+    // Verify Offline queued badge shows all 3 pending mutations
+    await expect(page.getByRole('button', { name: /Offline · 3 queued/i })).toBeVisible()
+
+    // 3. Reconnect online and wait for automatic sync flush
+    await context.setOffline(false)
+    await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible({ timeout: 20_000 })
+
+    // 4. Reload page and verify synced persistence + Overview KPIs
+    await page.reload()
+    await page.getByRole('link', { name: 'Overview' }).click()
+    await expect(page.getByText('08h 00m').first()).toBeVisible()
+
+    // 5. Verify DTR PDF Export downloads a valid PDF file
+    await page.getByRole('link', { name: 'OJT & DTR' }).click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Export PDF/i }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/^keiro-dtr-.*\.pdf$/)
+  })
+})
