@@ -1,114 +1,177 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
-import { CheckCircle2, Database, RefreshCw } from 'lucide-vue-next'
-import { computed } from 'vue'
-import { checkApiHealth } from '@/lib/api-client'
-import { formatDurationMinutes } from '@/lib/duration'
+import { ArrowRight, CheckSquare, Clock, Code2, Play } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
+import type { LocalDevNote, LocalStandupEntry, LocalTimeLog } from '@/db/keiro-db'
+import { devNoteRepo, standupRepo, timeLogRepo } from '@/db/repositories'
+import { calculateOjtCompletionPercent, formatDurationMinutes } from '@/lib/duration'
 import { useAuthStore } from '@/stores/auth'
-import { useSyncStore } from '@/stores/sync'
+import { useTimerStore } from '@/stores/timer'
 
+const router = useRouter()
 const authStore = useAuthStore()
-const syncStore = useSyncStore()
+const timerStore = useTimerStore()
 
-const healthQuery = useQuery({
-  queryKey: ['system', 'health'],
-  queryFn: checkApiHealth,
-  retry: false,
-})
+const logs = ref<LocalTimeLog[]>([])
+const standups = ref<LocalStandupEntry[]>([])
+const notes = ref<LocalDevNote[]>([])
 
 const requiredMinutes = computed<number>(
   () => authStore.user?.internship_profile?.required_minutes ?? 30000,
 )
+const completedMinutes = computed<number>(() =>
+  logs.value.reduce((sum, item) => sum + item.duration_minutes, 0),
+)
+const remainingMinutes = computed<number>(() =>
+  Math.max(0, requiredMinutes.value - completedMinutes.value),
+)
+const completionPercent = computed<number>(() =>
+  calculateOjtCompletionPercent(completedMinutes.value, requiredMinutes.value),
+)
+const latestStandup = computed<LocalStandupEntry | null>(() => standups.value[0] ?? null)
+const latestNote = computed<LocalDevNote | null>(() => notes.value[0] ?? null)
+
+async function loadOverview(): Promise<void> {
+  const [l, s, n] = await Promise.all([
+    timeLogRepo.listActive(),
+    standupRepo.listActive(),
+    devNoteRepo.listActive(),
+  ])
+  logs.value = l
+  standups.value = s
+  notes.value = n
+}
+
+async function quickClockIn(): Promise<void> {
+  await timerStore.clockIn(
+    authStore.user?.internship_profile?.timezone || 'Asia/Manila',
+    authStore.user?.internship_profile?.default_break_minutes ?? 60,
+  )
+  toast.success('Clocked in.')
+  await router.push('/dtr')
+}
+
+onMounted(() => {
+  void loadOverview()
+})
 </script>
 
 <template>
   <div class="space-y-8">
-    <section class="space-y-2">
-      <p class="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-        Overview · {{ authStore.user?.internship_profile?.role_title || 'Developer Intern' }}
-      </p>
-      <h1 class="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-        Welcome back, {{ authStore.user?.name || 'Intern' }}.
-      </h1>
-      <p class="max-w-2xl text-sm text-muted-foreground">
-        Press <kbd class="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-xs">Ctrl K</kbd>
-        anytime to jump across OJT logs, standups, and offline notes.
-      </p>
+    <section class="flex flex-wrap items-start justify-between gap-4">
+      <div class="space-y-1.5">
+        <p class="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+          Overview · {{ authStore.user?.internship_profile?.role_title || 'Developer Intern' }}
+        </p>
+        <h1 class="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+          Welcome back, {{ authStore.user?.name || 'Intern' }}.
+        </h1>
+      </div>
+
+      <button
+        v-if="!timerStore.isClockedIn"
+        type="button"
+        class="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
+        @click="quickClockIn"
+      >
+        <Play class="h-3.5 w-3.5" />
+        Clock In
+      </button>
+      <RouterLink
+        v-else
+        to="/dtr"
+        class="inline-flex items-center gap-2 rounded-lg border border-foreground/40 bg-card px-4 py-2 font-mono text-xs font-semibold text-foreground tabular-nums"
+      >
+        <span class="h-2 w-2 rounded-full bg-status-synced animate-pulse" />
+        Active · {{ timerStore.formattedElapsed }}
+      </RouterLink>
     </section>
 
+    <!-- Live KPI Strip -->
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <article class="rounded-xl border border-border bg-card p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-muted-foreground">Laravel API Health</span>
-          <button
-            type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
-            aria-label="Refresh API health"
-            @click="healthQuery.refetch()"
-          >
-            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': healthQuery.isFetching.value }" />
-          </button>
+      <article class="rounded-xl border border-border bg-card p-5 space-y-2">
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <span>OJT Hours Completed</span>
+          <Clock class="h-4 w-4" />
         </div>
-
-        <div class="flex items-center gap-2">
-          <span
-            class="h-2 w-2 rounded-full"
-            :class="healthQuery.data.value?.ok ? 'bg-status-synced' : 'bg-status-pending'"
-          />
-          <span class="font-heading text-base font-semibold">
-            {{
-              healthQuery.isPending.value
-                ? 'Checking...'
-                : healthQuery.data.value?.ok
-                  ? 'Connected'
-                  : 'Offline / Standby'
-            }}
-          </span>
-        </div>
-
+        <p class="font-mono text-xl font-semibold tabular-nums">
+          {{ formatDurationMinutes(completedMinutes) }}
+        </p>
         <p class="font-mono text-xs text-muted-foreground tabular-nums">
-          {{
-            healthQuery.data.value?.ok
-              ? `PostgreSQL: ${healthQuery.data.value.data.database}`
-              : 'GET /api/v1/health'
-          }}
+          {{ completionPercent }}% · {{ formatDurationMinutes(remainingMinutes) }} left
         </p>
       </article>
 
-      <article class="rounded-xl border border-border bg-card p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-muted-foreground">Offline Sync Engine</span>
-          <Database class="h-4 w-4 text-muted-foreground" />
+      <article class="rounded-xl border border-border bg-card p-5 space-y-2">
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <span>Standups Logged</span>
+          <CheckSquare class="h-4 w-4" />
         </div>
-
-        <div class="flex items-center gap-2">
-          <span
-            class="h-2 w-2 rounded-full"
-            :class="syncStore.isOnline ? 'bg-status-synced' : 'bg-status-pending'"
-          />
-          <span class="font-heading text-base font-semibold">
-            {{ syncStore.isSyncing ? 'Syncing...' : syncStore.isOnline ? 'Online Ready' : 'Offline Mode' }}
-          </span>
-        </div>
-
-        <p class="font-mono text-xs text-muted-foreground tabular-nums">
-          Outbox queue: {{ syncStore.pendingCount }} pending
-        </p>
+        <p class="font-mono text-xl font-semibold tabular-nums">{{ standups.length }}</p>
+        <p class="text-xs text-muted-foreground">Stored locally &amp; synced</p>
       </article>
 
-      <article class="rounded-xl border border-border bg-card p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-muted-foreground">OJT Target Goal</span>
-          <CheckCircle2 class="h-4 w-4 text-muted-foreground" />
+      <article class="rounded-xl border border-border bg-card p-5 space-y-2">
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <span>Bug &amp; TIL Notes</span>
+          <Code2 class="h-4 w-4" />
+        </div>
+        <p class="font-mono text-xl font-semibold tabular-nums">{{ notes.length }}</p>
+        <p class="text-xs text-muted-foreground">Searchable offline anytime</p>
+      </article>
+    </section>
+
+    <!-- Recent Standup + Latest Note -->
+    <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <article class="flex flex-col justify-between rounded-xl border border-border bg-card p-5 space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-heading text-sm font-semibold">Latest Standup</h2>
+            <span v-if="latestStandup" class="font-mono text-xs text-muted-foreground">
+              {{ latestStandup.entry_date }}
+            </span>
+          </div>
+          <p v-if="latestStandup" class="text-sm text-muted-foreground line-clamp-3">
+            <strong class="text-foreground">Today:</strong> {{ latestStandup.today || '—' }}
+          </p>
+          <p v-else class="text-sm text-muted-foreground">
+            No standup entries yet. Capture today's plan before your daily sync.
+          </p>
         </div>
 
-        <div class="font-mono text-base font-semibold tabular-nums">
-          {{ formatDurationMinutes(0) }} / {{ formatDurationMinutes(requiredMinutes) }}
+        <RouterLink
+          to="/standups"
+          class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
+        >
+          Open Standups
+          <ArrowRight class="h-3.5 w-3.5" />
+        </RouterLink>
+      </article>
+
+      <article class="flex flex-col justify-between rounded-xl border border-border bg-card p-5 space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-heading text-sm font-semibold">Latest Field Note</h2>
+            <span v-if="latestNote" class="font-mono text-[11px] uppercase text-muted-foreground">
+              {{ latestNote.category }}
+            </span>
+          </div>
+          <p v-if="latestNote" class="text-sm font-medium text-foreground truncate">
+            {{ latestNote.title }}
+          </p>
+          <p v-else class="text-sm text-muted-foreground">
+            Document your first debugging breakthrough or code snippet in the Bug &amp; TIL Journal.
+          </p>
         </div>
 
-        <p class="text-xs text-muted-foreground">
-          Timezone: {{ authStore.user?.internship_profile?.timezone || 'Asia/Manila' }}
-        </p>
+        <RouterLink
+          to="/notes"
+          class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
+        >
+          Open Bug &amp; TIL Journal
+          <ArrowRight class="h-3.5 w-3.5" />
+        </RouterLink>
       </article>
     </section>
   </div>

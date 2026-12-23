@@ -15,11 +15,13 @@ import SyncStatusBadge from '@/components/shared/SyncStatusBadge.vue'
 import ThemeSwitcher from '@/components/shared/ThemeSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
+import { useTimerStore } from '@/stores/timer'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const syncStore = useSyncStore()
+const timerStore = useTimerStore()
 
 const paletteOpen = ref<boolean>(false)
 
@@ -46,6 +48,7 @@ async function handleLogout(): Promise<void> {
 onMounted(() => {
   window.addEventListener('keydown', onGlobalKeydown)
   syncStore.initLifecycleListeners()
+  void timerStore.hydrateActiveShift()
   void authStore.hydrateSession()
   void syncStore.syncNow()
 })
@@ -154,6 +157,14 @@ onUnmounted(() => {
         </div>
 
         <div class="flex items-center gap-2.5">
+          <RouterLink
+            v-if="timerStore.isClockedIn"
+            to="/dtr"
+            class="inline-flex items-center gap-1.5 rounded-full border border-foreground/30 bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-status-synced animate-pulse" />
+            {{ timerStore.formattedElapsed }}
+          </RouterLink>
           <SyncStatusBadge />
           <div class="md:hidden">
             <ThemeSwitcher />
