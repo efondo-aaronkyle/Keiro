@@ -1,9 +1,19 @@
 <script setup lang="ts">
-defineProps<{
-  eyebrow?: string
-  title: string
-  subtitle?: string
-}>()
+import BlurText from '@/components/motion/BlurText.vue'
+
+withDefaults(
+  defineProps<{
+    eyebrow?: string
+    title: string
+    subtitle?: string
+    animateTitle?: boolean
+  }>(),
+  {
+    eyebrow: undefined,
+    subtitle: undefined,
+    animateTitle: true,
+  },
+)
 </script>
 
 <template>
@@ -16,7 +26,8 @@ defineProps<{
         {{ eyebrow }}
       </p>
       <h1 class="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-        {{ title }}
+        <BlurText v-if="animateTitle" :text="title" />
+        <template v-else>{{ title }}</template>
       </h1>
       <p v-if="subtitle" class="text-sm text-muted-foreground">
         {{ subtitle }}
