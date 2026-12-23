@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { ArrowRight, CheckSquare, Clock, Code2, Play } from 'lucide-vue-next'
+import { ArrowRight, CheckSquare, Clock, Code2, Flame, Play } from 'lucide-vue-next'
+import { motion } from 'motion-v'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
+import WeeklyVelocityChart from '@/components/shared/WeeklyVelocityChart.vue'
 import type { LocalDevNote, LocalStandupEntry, LocalTimeLog } from '@/db/keiro-db'
 import { devNoteRepo, standupRepo, timeLogRepo } from '@/db/repositories'
+import {
+  buildWeeklyVelocity,
+  calculateStandupStreak,
+  type DailyVelocityPoint,
+} from '@/lib/analytics'
 import { calculateOjtCompletionPercent, formatDurationMinutes } from '@/lib/duration'
 import { useAuthStore } from '@/stores/auth'
-import { useTimerStore } from '@/stores/timer'
+import { getWorkDateInTimezone, useTimerStore } from '@/stores/timer'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -16,6 +23,11 @@ const timerStore = useTimerStore()
 const logs = ref<LocalTimeLog[]>([])
 const standups = ref<LocalStandupEntry[]>([])
 const notes = ref<LocalDevNote[]>([])
+
+const timezone = computed<string>(
+  () => authStore.user?.internship_profile?.timezone || 'Asia/Manila',
+)
+const todayDate = computed<string>(() => getWorkDateInTimezone(new Date(), timezone.value))
 
 const requiredMinutes = computed<number>(
   () => authStore.user?.internship_profile?.required_minutes ?? 30000,
@@ -28,6 +40,12 @@ const remainingMinutes = computed<number>(() =>
 )
 const completionPercent = computed<number>(() =>
   calculateOjtCompletionPercent(completedMinutes.value, requiredMinutes.value),
+)
+const standupStreak = computed<number>(() =>
+  calculateStandupStreak(standups.value, todayDate.value),
+)
+const weeklyVelocity = computed<DailyVelocityPoint[]>(() =>
+  buildWeeklyVelocity(logs.value, todayDate.value),
 )
 const latestStandup = computed<LocalStandupEntry | null>(() => standups.value[0] ?? null)
 const latestNote = computed<LocalDevNote | null>(() => notes.value[0] ?? null)
@@ -45,7 +63,7 @@ async function loadOverview(): Promise<void> {
 
 async function quickClockIn(): Promise<void> {
   await timerStore.clockIn(
-    authStore.user?.internship_profile?.timezone || 'Asia/Manila',
+    timezone.value,
     authStore.user?.internship_profile?.default_break_minutes ?? 60,
   )
   toast.success('Clocked in.')
@@ -58,7 +76,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-8">
+  <motion.div
+    :initial="{ opacity: 0, y: 6 }"
+    :animate="{ opacity: 1, y: 0 }"
+    :transition="{ duration: 0.18, ease: 'easeOut' }"
+    class="space-y-6"
+  >
     <section class="flex flex-wrap items-start justify-between gap-4">
       <div class="space-y-1.5">
         <p class="font-mono text-xs uppercase tracking-widest text-muted-foreground">
@@ -89,45 +112,66 @@ onMounted(() => {
     </section>
 
     <!-- Live KPI Strip -->
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <article class="rounded-xl border border-border bg-card p-5 space-y-2">
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
         <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span>OJT Hours Completed</span>
+          <span>Completed</span>
           <Clock class="h-4 w-4" />
         </div>
-        <p class="font-mono text-xl font-semibold tabular-nums">
+        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">
           {{ formatDurationMinutes(completedMinutes) }}
         </p>
         <p class="font-mono text-xs text-muted-foreground tabular-nums">
-          {{ completionPercent }}% · {{ formatDurationMinutes(remainingMinutes) }} left
+          {{ completionPercent }}% of target
         </p>
       </article>
 
-      <article class="rounded-xl border border-border bg-card p-5 space-y-2">
+      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
         <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Standups Logged</span>
-          <CheckSquare class="h-4 w-4" />
+          <span>Remaining</span>
+          <Clock class="h-4 w-4" />
         </div>
-        <p class="font-mono text-xl font-semibold tabular-nums">{{ standups.length }}</p>
-        <p class="text-xs text-muted-foreground">Stored locally &amp; synced</p>
+        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">
+          {{ formatDurationMinutes(remainingMinutes) }}
+        </p>
+        <p class="font-mono text-xs text-muted-foreground tabular-nums">
+          Goal: {{ formatDurationMinutes(requiredMinutes) }}
+        </p>
       </article>
 
-      <article class="rounded-xl border border-border bg-card p-5 space-y-2">
+      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <span>Standup Streak</span>
+          <Flame class="h-4 w-4" />
+        </div>
+        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">
+          {{ standupStreak }} {{ standupStreak === 1 ? 'day' : 'days' }}
+        </p>
+        <p class="text-xs text-muted-foreground">{{ standups.length }} total logged</p>
+      </article>
+
+      <article class="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-2">
         <div class="flex items-center justify-between text-xs text-muted-foreground">
           <span>Bug &amp; TIL Notes</span>
           <Code2 class="h-4 w-4" />
         </div>
-        <p class="font-mono text-xl font-semibold tabular-nums">{{ notes.length }}</p>
-        <p class="text-xs text-muted-foreground">Searchable offline anytime</p>
+        <p class="font-mono text-lg sm:text-xl font-semibold tabular-nums">{{ notes.length }}</p>
+        <p class="text-xs text-muted-foreground">Indexed offline</p>
       </article>
     </section>
+
+    <!-- 7-Day Hours Velocity Chart -->
+    <WeeklyVelocityChart :points="weeklyVelocity" />
 
     <!-- Recent Standup + Latest Note -->
     <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <article class="flex flex-col justify-between rounded-xl border border-border bg-card p-5 space-y-4">
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <h2 class="font-heading text-sm font-semibold">Latest Standup</h2>
+            <h2 class="font-heading text-sm font-semibold flex items-center gap-2">
+              <CheckSquare class="h-4 w-4 text-muted-foreground" />
+              Latest Standup
+            </h2>
             <span v-if="latestStandup" class="font-mono text-xs text-muted-foreground">
               {{ latestStandup.entry_date }}
             </span>
@@ -152,7 +196,10 @@ onMounted(() => {
       <article class="flex flex-col justify-between rounded-xl border border-border bg-card p-5 space-y-4">
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <h2 class="font-heading text-sm font-semibold">Latest Field Note</h2>
+            <h2 class="font-heading text-sm font-semibold flex items-center gap-2">
+              <Code2 class="h-4 w-4 text-muted-foreground" />
+              Latest Field Note
+            </h2>
             <span v-if="latestNote" class="font-mono text-[11px] uppercase text-muted-foreground">
               {{ latestNote.category }}
             </span>
@@ -174,5 +221,5 @@ onMounted(() => {
         </RouterLink>
       </article>
     </section>
-  </div>
+  </motion.div>
 </template>
