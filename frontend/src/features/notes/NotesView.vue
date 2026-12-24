@@ -1,20 +1,67 @@
 <script setup lang="ts">
-import { Eye, PenLine, Pin, Plus, Search, Trash2 } from 'lucide-vue-next'
+import {
+  Bold,
+  Check,
+  Code,
+  Code2,
+  Copy,
+  Eye,
+  FileText,
+  Heading2,
+  List,
+  Pencil,
+  PenLine,
+  Pin,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-vue-next'
+import { motion } from 'motion-v'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
+import BlurFade from '@/components/motion/BlurFade.vue'
+import SpotlightCard from '@/components/motion/SpotlightCard.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { LocalDevNote } from '@/db/keiro-db'
 import { devNoteRepo } from '@/db/repositories'
 import { renderSafeMarkdown } from '@/lib/markdown'
 import { useSyncStore } from '@/stores/sync'
 
+const route = useRoute()
 const syncStore = useSyncStore()
 
+const loading = ref<boolean>(true)
 const notes = ref<LocalDevNote[]>([])
 const searchQuery = ref<string>('')
 const categoryFilter = ref<'all' | LocalDevNote['category']>('all')
+
+// View state: 'read' (clean distraction-free reader) vs 'edit' (Write / Preview composer)
+const viewMode = ref<'read' | 'edit'>('edit')
+const editorTab = ref<'write' | 'preview'>('write')
 const selectedId = ref<string | null>(null)
-const editorMode = ref<'write' | 'preview'>('write')
 const renderedHtml = ref<string>('')
+const copied = ref<boolean>(false)
+const templateMenuOpen = ref<boolean>(false)
 
 // Active editor fields
 const title = ref<string>('')
@@ -22,13 +69,82 @@ const category = ref<LocalDevNote['category']>('til')
 const contentMarkdown = ref<string>('')
 const isPinned = ref<boolean>(false)
 
-const categories: Array<{ value: 'all' | LocalDevNote['category']; label: string }> = [
+// Baseline snapshot to detect unsaved changes
+const initialSnapshot = ref<{
+  title: string
+  category: LocalDevNote['category']
+  content: string
+  pinned: boolean
+}>({
+  title: '',
+  category: 'til',
+  content: '',
+  pinned: false,
+})
+
+// Pending navigation guard when discarding unsaved changes
+const discardDialogOpen = ref<boolean>(false)
+const pendingAction = ref<(() => void) | null>(null)
+
+// Delete confirmation dialog state
+const deleteDialogOpen = ref<boolean>(false)
+const deleteTarget = ref<LocalDevNote | null>(null)
+
+const categoryLabels: Record<LocalDevNote['category'], string> = {
+  bug: 'Bug Fix',
+  til: 'Lesson Learned',
+  snippet: 'Code Snippet',
+  architecture: 'Design Note',
+}
+
+const filterTabs: Array<{ value: 'all' | LocalDevNote['category']; label: string }> = [
   { value: 'all', label: 'All' },
-  { value: 'bug', label: 'Bug' },
-  { value: 'til', label: 'TIL' },
+  { value: 'bug', label: 'Bug Fix' },
+  { value: 'til', label: 'Lesson' },
   { value: 'snippet', label: 'Snippet' },
-  { value: 'architecture', label: 'Architecture' },
+  { value: 'architecture', label: 'Design' },
 ]
+
+const noteTemplates: Array<{
+  label: string
+  description: string
+  category: LocalDevNote['category']
+  content: string
+}> = [
+  {
+    label: 'Bug Fix',
+    description: 'Problem, root cause, and solution',
+    category: 'bug',
+    content: '## What Happened\n\n## Root Cause\n\n## How I Fixed It\n```ts\n// Paste code fix here\n```',
+  },
+  {
+    label: 'Lesson Learned',
+    description: 'Concept, takeaway, and example',
+    category: 'til',
+    content: '## Key Takeaway\n\n## Example\n```ts\n// Paste example here\n```\n\n## Why It Matters\n',
+  },
+  {
+    label: 'Code Snippet',
+    description: 'Reusable command or code block',
+    category: 'snippet',
+    content: '## Usage\n\n```ts\n// Paste reusable snippet here\n```',
+  },
+]
+
+const selectedNote = computed<LocalDevNote | null>(() => {
+  if (!selectedId.value) return null
+  return notes.value.find((n) => n.id === selectedId.value) ?? null
+})
+
+const hasUnsavedChanges = computed<boolean>(() => {
+  if (viewMode.value !== 'edit') return false
+  return (
+    title.value !== initialSnapshot.value.title ||
+    category.value !== initialSnapshot.value.category ||
+    contentMarkdown.value !== initialSnapshot.value.content ||
+    isPinned.value !== initialSnapshot.value.pinned
+  )
+})
 
 const filteredNotes = computed<LocalDevNote[]>(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -38,33 +154,160 @@ const filteredNotes = computed<LocalDevNote[]>(() => {
     }
     if (!q) return true
     return (
-      note.title.toLowerCase().includes(q) || note.content_markdown.toLowerCase().includes(q)
+      note.title.toLowerCase().includes(q) ||
+      note.content_markdown.toLowerCase().includes(q) ||
+      categoryLabels[note.category].toLowerCase().includes(q)
     )
   })
 })
 
-async function loadNotes(): Promise<void> {
-  notes.value = await devNoteRepo.listActive()
+const deleteDescription = computed<string>(() => {
+  if (!deleteTarget.value) {
+    return "This note will be permanently removed. This can't be undone."
+  }
+  return `Remove "${deleteTarget.value.title}" from your saved notes. This can't be undone.`
+})
+
+function formatShortDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-function selectNote(note: LocalDevNote): void {
+function captureSnapshot(): void {
+  initialSnapshot.value = {
+    title: title.value,
+    category: category.value,
+    content: contentMarkdown.value,
+    pinned: isPinned.value,
+  }
+}
+
+function runWithUnsavedGuard(action: () => void): void {
+  if (hasUnsavedChanges.value) {
+    pendingAction.value = action
+    discardDialogOpen.value = true
+    return
+  }
+  action()
+}
+
+function confirmDiscard(): void {
+  const action = pendingAction.value
+  pendingAction.value = null
+  discardDialogOpen.value = false
+  action?.()
+}
+
+function openNoteReader(note: LocalDevNote): void {
   selectedId.value = note.id
   title.value = note.title
   category.value = note.category
   contentMarkdown.value = note.content_markdown
   isPinned.value = note.is_pinned
-  editorMode.value = 'preview'
+  captureSnapshot()
+  viewMode.value = 'read'
 }
 
-function startNewNote(useBugTemplate = false): void {
+function handleSelectNote(note: LocalDevNote): void {
+  if (selectedId.value === note.id && viewMode.value === 'read') return
+  runWithUnsavedGuard(() => openNoteReader(note))
+}
+
+function openNewNote(): void {
   selectedId.value = null
   title.value = ''
-  category.value = useBugTemplate ? 'bug' : 'til'
+  category.value = 'til'
+  contentMarkdown.value = ''
   isPinned.value = false
-  contentMarkdown.value = useBugTemplate
-    ? '## Symptom\n\n## Root Cause\n\n## Fix\n```php\n// Paste fix snippet here\n```'
-    : ''
-  editorMode.value = 'write'
+  captureSnapshot()
+  editorTab.value = 'write'
+  viewMode.value = 'edit'
+}
+
+function handleNewNoteClick(): void {
+  runWithUnsavedGuard(() => openNewNote())
+}
+
+function enterEditMode(): void {
+  if (!selectedNote.value) return
+  title.value = selectedNote.value.title
+  category.value = selectedNote.value.category
+  contentMarkdown.value = selectedNote.value.content_markdown
+  isPinned.value = selectedNote.value.is_pinned
+  captureSnapshot()
+  editorTab.value = 'write'
+  viewMode.value = 'edit'
+}
+
+function cancelEditing(): void {
+  if (selectedNote.value) {
+    openNoteReader(selectedNote.value)
+  } else {
+    openNewNote()
+  }
+}
+
+function applyTemplate(tpl: (typeof noteTemplates)[number]): void {
+  category.value = tpl.category
+  contentMarkdown.value = contentMarkdown.value.trim()
+    ? `${contentMarkdown.value.trim()}\n\n${tpl.content}`
+    : tpl.content
+  editorTab.value = 'write'
+  templateMenuOpen.value = false
+}
+
+function insertFormatting(type: 'heading' | 'bold' | 'list' | 'code'): void {
+  const snippets: Record<typeof type, string> = {
+    heading: '\n## Section Heading\n',
+    bold: '**important text**',
+    list: '\n- First point\n- Second point\n',
+    code: '\n```ts\n// Code snippet\n```\n',
+  }
+  const current = contentMarkdown.value
+  contentMarkdown.value = current ? `${current}${snippets[type]}` : snippets[type].trimStart()
+  editorTab.value = 'write'
+}
+
+async function handleTogglePinOnSaved(): Promise<void> {
+  if (!selectedNote.value) return
+  const nextPinned = !selectedNote.value.is_pinned
+  await devNoteRepo.upsert({
+    ...selectedNote.value,
+    is_pinned: nextPinned,
+    client_updated_at: new Date().toISOString(),
+  })
+  isPinned.value = nextPinned
+  toast.success(nextPinned ? 'Note pinned to top.' : 'Note unpinned.')
+  await loadNotes()
+  void syncStore.syncNow()
+}
+
+async function handleCopyNote(): Promise<void> {
+  if (!selectedNote.value) return
+  const payload = `${selectedNote.value.title}\n\n${selectedNote.value.content_markdown}`
+  await navigator.clipboard.writeText(payload.trim())
+  copied.value = true
+  toast.success('Note copied to clipboard.')
+  setTimeout(() => {
+    copied.value = false
+  }, 1600)
+}
+
+async function loadNotes(showSkeleton = false): Promise<void> {
+  if (showSkeleton) {
+    loading.value = true
+  }
+  notes.value = await devNoteRepo.listActive()
+
+  const deepLinkId = typeof route.query.note === 'string' ? route.query.note : null
+  if (deepLinkId) {
+    const match = notes.value.find((n) => n.id === deepLinkId)
+    if (match) {
+      openNoteReader(match)
+    }
+  }
+  loading.value = false
 }
 
 async function handleSave(): Promise<void> {
@@ -72,6 +315,8 @@ async function handleSave(): Promise<void> {
     toast.error('Please enter a note title.')
     return
   }
+
+  const wasUpdate = selectedId.value !== null
 
   const saved = await devNoteRepo.upsert({
     id: selectedId.value ?? crypto.randomUUID(),
@@ -84,221 +329,569 @@ async function handleSave(): Promise<void> {
   })
 
   selectedId.value = saved.id
-  toast.success('Note saved locally.')
+  captureSnapshot()
+  toast.success(wasUpdate ? 'Note updated.' : 'Note saved.')
   await loadNotes()
+  openNoteReader(saved)
   void syncStore.syncNow()
 }
 
-async function handleDelete(id: string): Promise<void> {
-  await devNoteRepo.softDelete(id)
-  if (selectedId.value === id) {
-    startNewNote(false)
-  }
+async function confirmDelete(): Promise<void> {
+  const target = deleteTarget.value
+  if (!target) return
+  deleteDialogOpen.value = false
+  await new Promise((resolve) => setTimeout(resolve, 130))
+  await devNoteRepo.softDelete(target.id)
   toast.success('Note deleted.')
   await loadNotes()
+
+  if (selectedId.value === target.id) {
+    const nextNote = notes.value[0] ?? null
+    if (nextNote) {
+      openNoteReader(nextNote)
+    } else {
+      openNewNote()
+    }
+  }
   void syncStore.syncNow()
 }
 
-watch([contentMarkdown, editorMode], async () => {
-  if (editorMode.value === 'preview') {
-    renderedHtml.value = await renderSafeMarkdown(contentMarkdown.value || '*Empty note.*')
-  }
-})
+watch(
+  () => route.query.note,
+  (nextId) => {
+    if (typeof nextId === 'string') {
+      const match = notes.value.find((n) => n.id === nextId)
+      if (match) openNoteReader(match)
+    }
+  },
+)
+
+watch(
+  [contentMarkdown, viewMode, editorTab],
+  async () => {
+    if (viewMode.value === 'read' || editorTab.value === 'preview') {
+      renderedHtml.value = await renderSafeMarkdown(contentMarkdown.value || '*No content yet.*')
+    }
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
-  void loadNotes()
+  void loadNotes(true)
 })
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-heading text-2xl font-semibold tracking-tight">Bug &amp; TIL Journal</h1>
-        <p class="text-sm text-muted-foreground">
-          Offline-searchable engineering notes with sanitized Markdown and Shiki code blocks.
-        </p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button
+  <BlurFade class="space-y-6">
+    <PageHeader
+      title="Notes"
+      subtitle="Save bug fixes, lessons learned, and code snippets — searchable even without internet."
+    >
+      <template #actions>
+        <Button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
-          @click="startNewNote(true)"
-        >
-          Bug Template
-        </button>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-          @click="startNewNote(false)"
+          size="sm"
+          class="cursor-pointer active:scale-[0.98]"
+          @click="handleNewNoteClick"
         >
           <Plus class="h-3.5 w-3.5" />
           New Note
-        </button>
-      </div>
-    </div>
+        </Button>
+      </template>
+    </PageHeader>
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <!-- Left List & Search -->
+      <!-- Left Saved Notes Sidebar -->
       <section class="lg:col-span-5 space-y-3">
-        <div class="relative">
-          <Search class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input
-            v-model="searchQuery"
-            type="search"
-            placeholder="Search notes offline..."
-            class="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground"
-          />
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search notes..."
+              class="h-9 bg-card pl-8 text-xs"
+            />
+          </div>
+          <span v-if="!loading" class="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+            {{ filteredNotes.length }} {{ filteredNotes.length === 1 ? 'note' : 'notes' }}
+          </span>
         </div>
 
-        <div class="flex flex-wrap gap-1.5">
+        <!-- Category Filter Tabs with motion-v gliding active pill -->
+        <div class="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1">
           <button
-            v-for="cat in categories"
-            :key="cat.value"
+            v-for="tab in filterTabs"
+            :key="tab.value"
             type="button"
-            class="rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            class="relative rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
             :class="
-              categoryFilter === cat.value
-                ? 'border-foreground bg-accent text-foreground'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground'
+              categoryFilter === tab.value
+                ? 'text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
             "
-            @click="categoryFilter = cat.value"
+            @click="categoryFilter = tab.value"
           >
-            {{ cat.label }}
+            <motion.span
+              v-if="categoryFilter === tab.value"
+              layout-id="keiro-notes-cat-pill"
+              :transition="{ type: 'spring', stiffness: 450, damping: 34 }"
+              class="absolute inset-0 rounded-md bg-accent"
+            />
+            <span class="relative z-10">{{ tab.label }}</span>
           </button>
         </div>
 
-        <ul v-auto-animate class="space-y-2">
-          <li v-for="note in filteredNotes" :key="note.id">
-            <button
-              type="button"
-              class="w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer"
-              :class="
-                selectedId === note.id
-                  ? 'border-foreground/40 bg-accent/70'
-                  : 'border-border bg-card hover:bg-accent/40'
-              "
-              @click="selectNote(note)"
+        <!-- Loading / Empty / Notes List -->
+        <Transition name="keiro-page" mode="out-in">
+          <div v-if="loading" key="loading" class="space-y-2" aria-label="Loading notes">
+            <div
+              v-for="idx in 3"
+              :key="idx"
+              class="rounded-xl border border-border bg-card p-3.5 space-y-2"
             >
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                  {{ note.category }}
-                </span>
-                <Pin v-if="note.is_pinned" class="h-3 w-3 text-foreground" />
+              <div class="flex items-center justify-between">
+                <Skeleton class="h-4 w-20 rounded-full" />
+                <Skeleton class="h-3 w-10" />
               </div>
-              <p class="mt-1 truncate font-heading text-sm font-semibold text-foreground">
-                {{ note.title }}
-              </p>
-              <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                {{ note.content_markdown || 'No content yet.' }}
-              </p>
-            </button>
-          </li>
+              <Skeleton class="h-4 w-3/4" />
+              <Skeleton class="h-3 w-full" />
+            </div>
+          </div>
 
-          <li
-            v-if="filteredNotes.length === 0"
-            class="rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground"
-          >
-            No matching notes found.
-          </li>
-        </ul>
+          <div v-else-if="notes.length === 0" key="empty-all">
+            <EmptyState
+              title="No notes yet"
+              description="Write your first bug fix, lesson learned, or code snippet in the editor on the right."
+            >
+              <template #icon><Code2 class="h-4 w-4" /></template>
+            </EmptyState>
+          </div>
+
+          <div v-else-if="filteredNotes.length === 0" key="empty-filter">
+            <EmptyState
+              title="No matching notes"
+              description="Try another search word or switch back to All categories."
+            >
+              <template #icon><Search class="h-4 w-4" /></template>
+            </EmptyState>
+          </div>
+
+          <ScrollArea v-else key="list" class="[&_[data-slot=scroll-area-viewport]]:lg:max-h-[540px]">
+            <ul v-auto-animate="{ duration: 220, easing: 'ease-out' }" class="space-y-2 pr-1">
+              <li v-for="note in filteredNotes" :key="note.id">
+                <button
+                  type="button"
+                  class="w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer"
+                  :class="
+                    selectedId === note.id
+                      ? 'border-foreground/40 bg-accent/70'
+                      : 'border-border bg-card hover:bg-accent/40'
+                  "
+                  @click="handleSelectNote(note)"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                      <Badge variant="secondary" class="font-mono text-[10px]">
+                        {{ categoryLabels[note.category] }}
+                      </Badge>
+                      <Badge
+                        v-if="note.is_pinned"
+                        variant="outline"
+                        class="gap-1 px-1.5 py-0 font-mono text-[10px] text-foreground"
+                      >
+                        <Pin class="h-2.5 w-2.5" />
+                        Pinned
+                      </Badge>
+                    </div>
+                    <span class="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {{ formatShortDate(note.client_updated_at) }}
+                    </span>
+                  </div>
+                  <p class="mt-2 truncate font-heading text-sm font-semibold text-foreground">
+                    {{ note.title }}
+                  </p>
+                  <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {{ note.content_markdown || 'No content yet.' }}
+                  </p>
+                </button>
+              </li>
+            </ul>
+          </ScrollArea>
+        </Transition>
       </section>
 
-      <!-- Right Editor / Preview -->
-      <section class="lg:col-span-7 rounded-xl border border-border bg-card p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-          <div class="inline-flex rounded-lg border border-border bg-background p-0.5 text-xs">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium cursor-pointer"
-              :class="editorMode === 'write' ? 'bg-accent text-foreground' : 'text-muted-foreground'"
-              @click="editorMode = 'write'"
-            >
-              <PenLine class="h-3 w-3" />
-              Write
-            </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium cursor-pointer"
-              :class="editorMode === 'preview' ? 'bg-accent text-foreground' : 'text-muted-foreground'"
-              @click="editorMode = 'preview'"
-            >
-              <Eye class="h-3 w-3" />
-              Preview
-            </button>
+      <!-- Right Reader / Editor Panel inside Vue Bits SpotlightCard -->
+      <div class="lg:col-span-7">
+        <SpotlightCard class="bg-gradient-to-t from-card via-card to-card/60">
+          <div class="p-5">
+            <Transition name="keiro-page" mode="out-in">
+              <!-- CLEAN READER MODE (when viewing a saved note) -->
+              <article v-if="viewMode === 'read' && selectedNote" :key="`read-${selectedNote.id}`" class="space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                  <div class="space-y-1.5 min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary" class="font-mono text-[11px]">
+                        {{ categoryLabels[selectedNote.category] }}
+                      </Badge>
+                      <Badge
+                        v-if="selectedNote.is_pinned"
+                        variant="outline"
+                        class="gap-1 font-mono text-[10px]"
+                      >
+                        <Pin class="h-2.5 w-2.5" />
+                        Pinned
+                      </Badge>
+                      <span class="font-mono text-xs text-muted-foreground tabular-nums">
+                        Updated {{ formatShortDate(selectedNote.client_updated_at) }}
+                      </span>
+                    </div>
+                    <h2 class="font-heading text-xl font-semibold tracking-tight text-foreground break-words">
+                      {{ selectedNote.title }}
+                    </h2>
+                  </div>
+
+                  <div class="flex items-center gap-1 shrink-0">
+                    <Tooltip>
+                      <TooltipTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          class="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                          @click="handleCopyNote"
+                        >
+                          <Check v-if="copied" class="h-3.5 w-3.5 text-status-synced" />
+                          <Copy v-else class="h-3.5 w-3.5" />
+                          {{ copied ? 'Copied' : 'Copy' }}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent class="text-xs">Copy note to clipboard</TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label="Toggle pin"
+                          class="cursor-pointer"
+                          :class="
+                            selectedNote.is_pinned
+                              ? 'border-foreground bg-accent text-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
+                          "
+                          @click="handleTogglePinOnSaved"
+                        >
+                          <Pin class="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent class="text-xs">
+                        {{ selectedNote.is_pinned ? 'Unpin note' : 'Pin note to top' }}
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          class="h-8 px-2.5 text-xs cursor-pointer"
+                          @click="enterEditMode"
+                        >
+                          <Pencil class="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent class="text-xs">Edit this note</TooltipContent>
+                    </Tooltip>
+
+                    <Tooltip>
+                      <TooltipTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Delete note"
+                          class="text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
+                          @click="
+                            () => {
+                              deleteTarget = selectedNote
+                              deleteDialogOpen = true
+                            }
+                          "
+                        >
+                          <Trash2 class="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent class="text-xs">Delete note</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+
+                <!-- DOMPurify-sanitized rendered note content -->
+                <!-- eslint-disable vue/no-v-html -->
+                <div
+                  class="min-h-[260px] text-sm leading-relaxed text-foreground space-y-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:p-3.5 [&_pre]:text-xs [&_code]:font-mono [&_h2]:font-heading [&_h2]:text-base [&_h2]:font-semibold [&_h2]:pt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                  v-html="renderedHtml"
+                />
+                <!-- eslint-enable vue/no-v-html -->
+              </article>
+
+              <!-- WRITE / PREVIEW EDITOR MODE -->
+              <form v-else key="editor" class="space-y-4" @submit.prevent="handleSave">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                  <!-- Write / Preview Tabs with motion-v gliding active pill -->
+                  <div class="inline-flex rounded-lg border border-border bg-background p-0.5 text-xs">
+                    <button
+                      type="button"
+                      class="relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium cursor-pointer"
+                      :class="editorTab === 'write' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                      @click="editorTab = 'write'"
+                    >
+                      <motion.span
+                        v-if="editorTab === 'write'"
+                        layout-id="keiro-editor-mode-pill"
+                        :transition="{ type: 'spring', stiffness: 450, damping: 34 }"
+                        class="absolute inset-0 rounded-md bg-accent"
+                      />
+                      <PenLine class="relative z-10 h-3 w-3" />
+                      <span class="relative z-10">Write</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium cursor-pointer"
+                      :class="editorTab === 'preview' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                      @click="editorTab = 'preview'"
+                    >
+                      <motion.span
+                        v-if="editorTab === 'preview'"
+                        layout-id="keiro-editor-mode-pill"
+                        :transition="{ type: 'spring', stiffness: 450, damping: 34 }"
+                        class="absolute inset-0 rounded-md bg-accent"
+                      />
+                      <Eye class="relative z-10 h-3 w-3" />
+                      <span class="relative z-10">Preview</span>
+                    </button>
+                  </div>
+
+                  <div class="flex items-center gap-1.5">
+                    <span
+                      v-if="hasUnsavedChanges"
+                      class="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground mr-1"
+                    >
+                      <span class="size-1.5 rounded-full bg-status-pending" />
+                      Unsaved
+                    </span>
+
+                    <!-- Templates Popover -->
+                    <Popover v-model:open="templateMenuOpen">
+                      <PopoverTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          class="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <Sparkles class="h-3.5 w-3.5" />
+                          Templates
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="end" :collision-padding="12" class="w-60 p-1.5 border-border bg-card">
+                        <p class="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                          Insert Starter Template
+                        </p>
+                        <button
+                          v-for="tpl in noteTemplates"
+                          :key="tpl.label"
+                          type="button"
+                          class="flex w-full flex-col rounded-md px-2.5 py-2 text-left transition-colors hover:bg-accent cursor-pointer"
+                          @click="applyTemplate(tpl)"
+                        >
+                          <span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                            <FileText class="h-3 w-3 text-muted-foreground" />
+                            {{ tpl.label }}
+                          </span>
+                          <span class="text-[11px] text-muted-foreground">{{ tpl.description }}</span>
+                        </button>
+                      </PopoverContent>
+                    </Popover>
+
+                    <Tooltip>
+                      <TooltipTrigger as-child>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label="Toggle pin"
+                          class="cursor-pointer"
+                          :class="
+                            isPinned
+                              ? 'border-foreground bg-accent text-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
+                          "
+                          @click="isPinned = !isPinned"
+                        >
+                          <Pin class="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent class="text-xs">
+                        {{ isPinned ? 'Pinned to top' : 'Pin note to top' }}
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+
+                <!-- Title & Category -->
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <div class="sm:col-span-3 space-y-1.5">
+                    <Label for="note-title" class="text-xs text-muted-foreground">Title</Label>
+                    <Input
+                      id="note-title"
+                      v-model="title"
+                      type="text"
+                      required
+                      placeholder="Note title (e.g., Fix login error on Safari)"
+                      class="bg-background font-medium"
+                    />
+                  </div>
+                  <div class="space-y-1.5">
+                    <Label class="text-xs text-muted-foreground">Category</Label>
+                    <Select v-model="category">
+                      <SelectTrigger aria-label="Note category" class="w-full bg-background text-xs cursor-pointer">
+                        <SelectValue placeholder="Category" />
+                      </SelectTrigger>
+                      <SelectContent class="border-border bg-card text-foreground">
+                        <SelectItem value="bug">Bug Fix</SelectItem>
+                        <SelectItem value="til">Lesson Learned</SelectItem>
+                        <SelectItem value="snippet">Code Snippet</SelectItem>
+                        <SelectItem value="architecture">Design Note</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <!-- Write Tab with One-Click Formatting Toolbar -->
+                <div v-if="editorTab === 'write'" class="space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <Label for="note-body" class="text-xs text-muted-foreground">Content</Label>
+                    <div class="flex items-center gap-0.5 rounded-md border border-border bg-background p-0.5">
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            type="button"
+                            aria-label="Insert heading"
+                            class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                            @click="insertFormatting('heading')"
+                          >
+                            <Heading2 class="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent class="text-xs">Add Heading</TooltipContent>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            type="button"
+                            aria-label="Insert bold text"
+                            class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                            @click="insertFormatting('bold')"
+                          >
+                            <Bold class="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent class="text-xs">Add Bold Text</TooltipContent>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            type="button"
+                            aria-label="Insert bullet list"
+                            class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                            @click="insertFormatting('list')"
+                          >
+                            <List class="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent class="text-xs">Add Bullet List</TooltipContent>
+                      </Tooltip>
+
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            type="button"
+                            aria-label="Insert code block"
+                            class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                            @click="insertFormatting('code')"
+                          >
+                            <Code class="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent class="text-xs">Add Code Block</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </div>
+
+                  <Textarea
+                    id="note-body"
+                    v-model="contentMarkdown"
+                    rows="11"
+                    placeholder="Write in Markdown or use the formatting buttons above..."
+                    class="min-h-[240px] bg-background font-mono text-xs leading-relaxed"
+                  />
+                </div>
+
+                <!-- Preview Tab (DOMPurify-sanitized HTML) -->
+                <!-- eslint-disable vue/no-v-html -->
+                <div
+                  v-else
+                  class="min-h-[268px] rounded-lg border border-border bg-background p-4 text-sm leading-relaxed space-y-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:p-3 [&_pre]:text-xs [&_code]:font-mono [&_h2]:font-heading [&_h2]:text-base [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
+                  v-html="renderedHtml"
+                />
+                <!-- eslint-enable vue/no-v-html -->
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  <Button
+                    v-if="selectedNote"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="cursor-pointer"
+                    @click="cancelEditing"
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" class="cursor-pointer active:scale-[0.98]">
+                    {{ selectedId ? 'Save Changes' : 'Save Note' }}
+                  </Button>
+                </div>
+              </form>
+            </Transition>
           </div>
-
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Toggle pin"
-              class="rounded-md border px-2 py-1.5 text-xs cursor-pointer"
-              :class="isPinned ? 'border-foreground bg-accent text-foreground' : 'border-border text-muted-foreground'"
-              @click="isPinned = !isPinned"
-            >
-              <Pin class="h-3.5 w-3.5" />
-            </button>
-            <button
-              v-if="selectedId"
-              type="button"
-              aria-label="Delete note"
-              class="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-              @click="handleDelete(selectedId)"
-            >
-              <Trash2 class="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <form class="space-y-3" @submit.prevent="handleSave">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <input
-              v-model="title"
-              type="text"
-              required
-              placeholder="Note title (e.g., Fix CORS on Docker Vite)"
-              class="sm:col-span-3 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-foreground placeholder:text-muted-foreground"
-            />
-            <select
-              v-model="category"
-              aria-label="Note category"
-              class="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
-            >
-              <option value="bug">Bug</option>
-              <option value="til">TIL</option>
-              <option value="snippet">Snippet</option>
-              <option value="architecture">Architecture</option>
-            </select>
-          </div>
-
-          <textarea
-            v-if="editorMode === 'write'"
-            v-model="contentMarkdown"
-            rows="12"
-            placeholder="Write in Markdown... Use fenced code blocks like ```php or ```ts for Shiki highlighting."
-            class="w-full rounded-lg border border-border bg-background p-3.5 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground"
-          />
-
-          <!-- DOMPurify-sanitized HTML preview -->
-          <!-- eslint-disable vue/no-v-html -->
-          <div
-            v-else
-            class="min-h-[260px] rounded-lg border border-border bg-background p-4 text-sm leading-relaxed space-y-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:p-3 [&_pre]:text-xs [&_code]:font-mono [&_h2]:font-heading [&_h2]:text-base [&_h2]:font-semibold"
-            v-html="renderedHtml"
-          />
-          <!-- eslint-enable vue/no-v-html -->
-
-          <div class="flex justify-end">
-            <button
-              type="submit"
-              class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 cursor-pointer"
-            >
-              Save Note
-            </button>
-          </div>
-        </form>
-      </section>
+        </SpotlightCard>
+      </div>
     </div>
-  </div>
+
+    <!-- Unsaved Changes Guard -->
+    <ConfirmDialog
+      v-model:open="discardDialogOpen"
+      title="Discard unsaved changes?"
+      description="You have edits that haven't been saved yet. Leave without saving?"
+      confirm-label="Discard"
+      @confirm="confirmDiscard"
+    />
+
+    <!-- Delete Note Confirmation -->
+    <ConfirmDialog
+      v-model:open="deleteDialogOpen"
+      title="Delete this note?"
+      :description="deleteDescription"
+      confirm-label="Delete"
+      @confirm="confirmDelete"
+    />
+  </BlurFade>
 </template>

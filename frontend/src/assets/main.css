@@ -3,6 +3,7 @@
 /* Keiro Design Tokens — Monochrome Developer Minimalist (Dark Default + Light Mode) */
 :root,
 .dark {
+  color-scheme: dark;
   --background: #0a0a0b;
   --foreground: #f4f4f5;
   --card: #111113;
@@ -26,11 +27,20 @@
   --status-synced: #22c55e;
   --status-pending: #f59e0b;
   --status-error: #ef4444;
+  --sidebar: #141417;
+  --sidebar-foreground: #f4f4f5;
+  --sidebar-primary: #f4f4f5;
+  --sidebar-primary-foreground: #0a0a0b;
+  --sidebar-accent: #1f1f24;
+  --sidebar-accent-foreground: #f4f4f5;
+  --sidebar-border: #27272c;
+  --sidebar-ring: #f4f4f5;
   --dot-pattern: rgba(244, 244, 245, 0.06);
   --radius: 0.625rem;
 }
 
 .light {
+  color-scheme: light;
   --background: #fafafa;
   --foreground: #09090b;
   --card: #ffffff;
@@ -54,6 +64,14 @@
   --status-synced: #15803d;
   --status-pending: #b45309;
   --status-error: #b91c1c;
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #09090b;
+  --sidebar-primary: #18181b;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #e4e4e7;
+  --sidebar-accent-foreground: #09090b;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #18181b;
   --dot-pattern: rgba(9, 9, 11, 0.07);
   --radius: 0.625rem;
 }
@@ -81,6 +99,14 @@
   --color-status-synced: var(--status-synced);
   --color-status-pending: var(--status-pending);
   --color-status-error: var(--status-error);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
   --font-heading: "Sora Variable", Sora, Arial, sans-serif;
   --font-sans: "Inter Variable", Inter, Arial, sans-serif;
@@ -110,9 +136,33 @@
     letter-spacing: -0.02em;
   }
 
-  :focus-visible {
+  :focus-visible:not([data-slot="input"]):not([data-slot="textarea"]):not([data-slot="select-trigger"]) {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  /* Sleek monochrome scrollbars matching shadcn-vue ScrollArea for root viewport & textareas */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-hover) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border-hover);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
   }
 }
 
@@ -121,8 +171,111 @@
   background-size: 20px 20px;
 }
 
+@keyframes keiroDotDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(20px, 20px, 0);
+  }
+}
+
+.keiro-animated-dots {
+  background-image: radial-gradient(var(--dot-pattern) 1px, transparent 1px);
+  background-size: 20px 20px;
+  animation: keiroDotDrift 28s linear infinite;
+}
+
+.keiro-interactive-dots {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--foreground) 24%, transparent) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 20px 20px;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.keiro-page-enter-active,
+.keiro-page-leave-active {
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.keiro-page-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.keiro-page-leave-to {
+  opacity: 0;
+  transform: translateY(-2px);
+}
+
+/* Smooth Reka UI / shadcn-vue enter & exit animations for Dialog, Popover, Select, Sheet, Tooltip */
+@keyframes keiroFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes keiroFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes keiroEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes keiroExit {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(2px);
+  }
+}
+
+[data-slot="dialog-overlay"][data-state="open"],
+[data-slot="sheet-overlay"][data-state="open"] {
+  animation: keiroFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="sheet-overlay"][data-state="closed"] {
+  animation: keiroFadeOut 130ms ease-in forwards;
+}
+
+[data-slot="dialog-content"][data-state="open"],
+[data-slot="popover-content"][data-state="open"],
+[data-slot="select-content"][data-state="open"],
+[data-slot="tooltip-content"][data-state="open"] {
+  animation: keiroEnter 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="popover-content"][data-state="closed"],
+[data-slot="select-content"][data-state="closed"],
+[data-slot="tooltip-content"][data-state="closed"] {
+  animation: keiroExit 120ms ease-in forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

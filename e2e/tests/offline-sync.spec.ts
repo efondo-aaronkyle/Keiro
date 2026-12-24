@@ -23,22 +23,23 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await context.setOffline(true)
 
     // Log a manual 8h shift while offline
-    await page.getByRole('link', { name: 'OJT & DTR' }).click()
+    await page.getByRole('link', { name: 'Daily Time Record' }).click()
     await page.getByRole('button', { name: /Log Past Shift/i }).click()
-    await page.getByPlaceholder('Accomplishment note for DTR...').fill('Shipped offline sync E2E')
+    await page.getByPlaceholder('Brief note of what you worked on...').fill('Shipped offline sync E2E')
     await page.getByRole('button', { name: 'Save Shift' }).click()
     await expect(page.getByText('Shipped offline sync E2E')).toBeVisible()
     await expect(page.getByText('08h 00m').first()).toBeVisible()
 
     // Log a daily standup while offline
     await page.getByRole('link', { name: 'Standups' }).click()
+    await page.getByRole('button', { name: /New Standup/i }).first().click()
     await page.getByLabel('Yesterday').fill('Built Phase 4 DTR module')
     await page.getByLabel('Today').fill('Verify Playwright offline sync')
     await page.getByRole('button', { name: 'Save Standup' }).click()
     await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
 
-    // Log a Bug & TIL note while offline
-    await page.getByRole('link', { name: 'Bug & TIL' }).click()
+    // Log a Note while offline
+    await page.getByRole('link', { name: 'Notes' }).click()
     await page.getByPlaceholder(/Note title/i).fill('Docker PHPUnit Isolation Fix')
     await page
       .getByPlaceholder(/Write in Markdown/i)
@@ -59,7 +60,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByText('08h 00m').first()).toBeVisible()
 
     // 5. Verify DTR PDF Export downloads a valid PDF file
-    await page.getByRole('link', { name: 'OJT & DTR' }).click()
+    await page.getByRole('link', { name: 'Daily Time Record' }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: /Export PDF/i }).click(),
