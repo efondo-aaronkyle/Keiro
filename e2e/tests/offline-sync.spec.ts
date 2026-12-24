@@ -5,6 +5,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     page,
     context,
   }) => {
+    test.setTimeout(90_000)
     const uniqueEmail = `e2e-offline-${Date.now()}@keiro.local`
 
     // 1. Register fresh user online
@@ -66,5 +67,15 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
       page.getByRole('button', { name: /Export PDF/i }).click(),
     ])
     expect(download.suggestedFilename()).toMatch(/^keiro-dtr-.*\.pdf$/)
+
+    // 6. Verify Weekly Accomplishment Report auto-compiles and downloads a valid PDF file
+    await page.getByRole('link', { name: 'Weekly Report' }).click()
+    await expect(page.getByRole('heading', { name: 'Weekly Report' })).toBeVisible()
+    await expect(page.getByText('08h 00m').first()).toBeVisible()
+    const [weeklyDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Download PDF/i }).click(),
+    ])
+    expect(weeklyDownload.suggestedFilename()).toMatch(/^keiro-weekly-report-.*\.pdf$/)
   })
 })

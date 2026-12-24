@@ -23,7 +23,8 @@
 | **DTR-01** | As an intern, I can clock in and clock out in one tap, even offline. | Creates a `time_logs` record immediately in IndexedDB with a client-generated UUID, starts a live `tabular-nums` timer, and queues a sync mutation. |
 | **DTR-02** | As an intern, I can log manual/retroactive shifts and adjust break deductions or notes. | Validates `clock_out > clock_in` via `ShiftWindow` Value Object; calculates net `duration_minutes` safely as integers (zero floating-point drift). |
 | **DTR-03** | As an intern, I can track progress toward my required OJT hours. | Computes completed minutes, remaining minutes, completion percentage, and projected completion date via `InternshipGoal`. |
-| **DTR-04** | As an intern, I can export an official printable **PDF Daily Time Record (DTR) & Weekly Accomplishment Report**. | Generated free via `barryvdh/laravel-dompdf` (plus `@media print` CSS) filtered by date range in the user's configured timezone, including intern/company/supervisor signature lines. |
+| **DTR-04** | As an intern, I can export an official printable **PDF Daily Time Record**. | Generated free via `barryvdh/laravel-dompdf` filtered by date range in the user's configured timezone, including intern/company/supervisor signature lines. |
+| **RPT-01** | As an intern, I can auto-compile and export a printable **Weekly Accomplishment Report PDF** for any week. | Aggregates the selected week's shifts, daily standups, and notes into an editable summary, key accomplishments checklist, challenges/learnings, and next-week plan, rendered via `WeeklyReportPdfExporter` (`ReportExporterInterface`) to A4 PDF with intern & supervisor signature blocks (plus offline plain-text copy). |
 
 ### Module 3: Daily Standup & Task Log
 | ID | User Story | Acceptance Criteria |

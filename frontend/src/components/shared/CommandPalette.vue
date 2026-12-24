@@ -39,7 +39,7 @@ interface CommandItem {
   group: 'Navigation & Actions' | 'Saved Notes'
   label: string
   hint: string
-  icon: 'overview' | 'dtr' | 'standups' | 'notes' | 'settings' | 'sync' | 'note-item'
+  icon: 'overview' | 'dtr' | 'standups' | 'notes' | 'reports' | 'settings' | 'sync' | 'note-item'
   action: () => void
 }
 
@@ -75,6 +75,14 @@ const staticCommands: CommandItem[] = [
     hint: 'Saved notes & code snippets',
     icon: 'notes',
     action: () => void router.push('/notes'),
+  },
+  {
+    id: 'reports',
+    group: 'Navigation & Actions',
+    label: 'Go to Weekly Report',
+    hint: 'Accomplishment PDF builder',
+    icon: 'reports',
+    action: () => void router.push('/reports'),
   },
   {
     id: 'settings',
@@ -210,6 +218,7 @@ watch(
                 <Clock v-else-if="item.icon === 'dtr'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <CheckSquare v-else-if="item.icon === 'standups'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Code2 v-else-if="item.icon === 'notes'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                <FileText v-else-if="item.icon === 'reports'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Settings v-else-if="item.icon === 'settings'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <FileText v-else-if="item.icon === 'note-item'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <RefreshCw v-else class="h-4 w-4 shrink-0 text-muted-foreground" />

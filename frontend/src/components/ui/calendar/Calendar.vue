@@ -77,7 +77,7 @@ function handleYearSelect(value: unknown): void {
           {{ formatter.custom(toDate(date), { month: 'short', calendar: date.calendar.identifier }) }}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent class="max-h-56 border-border bg-card text-foreground">
+      <SelectContent class="z-[60] max-h-56 min-w-[5.5rem] border-border-hover bg-background text-foreground shadow-xl">
         <SelectItem
           v-for="month in createYear({ dateObj: date })"
           :key="month.toString()"
@@ -104,7 +104,7 @@ function handleYearSelect(value: unknown): void {
           {{ formatter.custom(toDate(date), { year: 'numeric', calendar: date.calendar.identifier }) }}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent class="max-h-56 border-border bg-card text-foreground">
+      <SelectContent class="z-[60] max-h-56 min-w-[5.5rem] border-border-hover bg-background text-foreground shadow-xl">
         <SelectItem
           v-for="year in yearRange"
           :key="year.toString()"

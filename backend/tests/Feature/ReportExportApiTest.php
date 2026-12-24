@@ -84,4 +84,73 @@ final class ReportExportApiTest extends TestCase
         $this->assertStringContainsString('Ship DTR PDF export', $content);
         $this->assertStringNotContainsString('SECRET_OTHER_USER_ENTRY', $content);
     }
+
+    public function test_authenticated_user_can_download_weekly_accomplishment_pdf_report(): void
+    {
+        $owner = User::factory()->create(['name' => 'Aaron Intern']);
+        $otherUser = User::factory()->create(['name' => 'Other Intern']);
+        $now = CarbonImmutable::parse('2026-12-23T01:00:00Z');
+
+        TimeLog::query()->create([
+            'user_id' => $owner->id,
+            'work_date' => '2026-12-23',
+            'clock_in_at' => $now,
+            'clock_out_at' => $now->addHours(9),
+            'break_minutes' => 60,
+            'duration_minutes' => 480,
+            'shift_type' => ShiftType::Regular,
+            'summary_note' => 'Built weekly report exporter',
+            'client_updated_at' => $now,
+        ]);
+
+        StandupEntry::query()->create([
+            'user_id' => $owner->id,
+            'entry_date' => '2026-12-23',
+            'yesterday' => 'Completed Settings UI polish',
+            'today' => 'Ship Weekly Accomplishment PDF',
+            'blockers' => 'None',
+            'client_updated_at' => $now,
+        ]);
+
+        StandupEntry::query()->create([
+            'user_id' => $otherUser->id,
+            'entry_date' => '2026-12-23',
+            'yesterday' => 'OTHER_USER_SECRET',
+            'today' => 'OTHER_USER_SECRET',
+            'blockers' => 'None',
+            'client_updated_at' => $now,
+        ]);
+
+        Sanctum::actingAs($owner);
+
+        $response = $this->postJson('/api/v1/reports/weekly.pdf', [
+            'from' => '2026-12-21',
+            'to' => '2026-12-27',
+            'week_label' => 'Week of Dec 21 – Dec 27, 2026',
+            'executive_summary' => 'Focused on building the weekly accomplishment report module.',
+            'key_accomplishments' => [
+                'Implemented WeeklyReportPdfExporter strategy',
+                'Added printable A4 PDF template with signature lines',
+            ],
+            'challenges' => 'Handled timezone-aware weekly range aggregation.',
+            'next_week_plan' => 'Build Task Board and integrate standup auto-fill.',
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+    }
+
+    public function test_weekly_report_rejects_inverted_date_range(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/reports/weekly.pdf', [
+            'from' => '2026-12-27',
+            'to' => '2026-12-21',
+        ])->assertUnprocessable();
+    }
 }

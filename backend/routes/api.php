@@ -32,6 +32,7 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('reports')->middleware('throttle:exports')->group(function (): void {
             Route::get('/dtr.pdf', [ReportController::class, 'dtrPdf'])->name('api.v1.reports.dtr');
             Route::get('/standup.md', [ReportController::class, 'standupMarkdown'])->name('api.v1.reports.standup');
+            Route::post('/weekly.pdf', [ReportController::class, 'weeklyPdf'])->name('api.v1.reports.weekly');
         });
     });
 });
