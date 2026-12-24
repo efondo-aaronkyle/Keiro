@@ -3,6 +3,7 @@ import {
   CheckSquare,
   Clock,
   Code2,
+  FileText,
   LayoutGrid,
   LogOut,
   Monitor,
@@ -66,6 +67,7 @@ const workspaceNavItems = [
   { to: '/dtr', label: 'Daily Time Record', shortLabel: 'Time', icon: Clock },
   { to: '/standups', label: 'Standups', shortLabel: 'Standup', icon: CheckSquare },
   { to: '/notes', label: 'Notes', shortLabel: 'Notes', icon: Code2 },
+  { to: '/reports', label: 'Weekly Report', shortLabel: 'Report', icon: FileText },
 ]
 
 const systemNavItems = [
@@ -399,7 +401,7 @@ onUnmounted(() => {
     <!-- Mobile Bottom Navigation Bar (iOS PWA safe-area ready) -->
     <nav
       aria-label="Mobile navigation"
-      class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
+      class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-background/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
     >
       <RouterLink
         v-for="item in allNavItems"

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AuthView from '@/features/auth/AuthView.vue'
 import NotesView from '@/features/notes/NotesView.vue'
+import WeeklyReportView from '@/features/reports/WeeklyReportView.vue'
 import SettingsView from '@/features/settings/SettingsView.vue'
 import StandupsView from '@/features/standups/StandupsView.vue'
 import DtrView from '@/features/timelogs/DtrView.vue'
@@ -26,6 +27,7 @@ export const router = createRouter({
         { path: 'dtr', name: 'dtr', component: DtrView },
         { path: 'standups', name: 'standups', component: StandupsView },
         { path: 'notes', name: 'notes', component: NotesView },
+        { path: 'reports', name: 'reports', component: WeeklyReportView },
         { path: 'settings', name: 'settings', component: SettingsView },
       ],
     },
