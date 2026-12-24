@@ -36,7 +36,7 @@ const notes = ref<LocalDevNote[]>([])
 
 interface CommandItem {
   id: string
-  group: 'Navigation & Actions' | 'Offline Bug & TIL Notes'
+  group: 'Navigation & Actions' | 'Saved Notes'
   label: string
   hint: string
   icon: 'overview' | 'dtr' | 'standups' | 'notes' | 'settings' | 'sync' | 'note-item'
@@ -71,8 +71,8 @@ const staticCommands: CommandItem[] = [
   {
     id: 'notes',
     group: 'Navigation & Actions',
-    label: 'Go to Bug & TIL Journal',
-    hint: 'Saved Markdown notes',
+    label: 'Go to Notes',
+    hint: 'Saved notes & code snippets',
     icon: 'notes',
     action: () => void router.push('/notes'),
   },
@@ -113,7 +113,7 @@ const filtered = computed<CommandItem[]>(() => {
     .slice(0, 6)
     .map((note) => ({
       id: `note-${note.id}`,
-      group: 'Offline Bug & TIL Notes',
+      group: 'Saved Notes',
       label: note.title,
       hint: note.category.toUpperCase(),
       icon: 'note-item',

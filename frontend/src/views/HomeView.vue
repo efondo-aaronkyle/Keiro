@@ -234,7 +234,7 @@ onMounted(() => {
 
         <BlurFade :delay="0.15" class="h-full">
           <StatCard
-            label="Bug & TIL Notes"
+            label="Saved Notes"
             to="/notes"
             :numeric-value="notes.length"
             badge="Saved"

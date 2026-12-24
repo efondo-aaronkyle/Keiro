@@ -38,8 +38,8 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await page.getByRole('button', { name: 'Save Standup' }).click()
     await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
 
-    // Log a Bug & TIL note while offline
-    await page.getByRole('link', { name: 'Bug & TIL' }).click()
+    // Log a Note while offline
+    await page.getByRole('link', { name: 'Notes' }).click()
     await page.getByPlaceholder(/Note title/i).fill('Docker PHPUnit Isolation Fix')
     await page
       .getByPlaceholder(/Write in Markdown/i)

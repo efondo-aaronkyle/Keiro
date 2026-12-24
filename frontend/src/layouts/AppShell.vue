@@ -65,7 +65,7 @@ const workspaceNavItems = [
   { to: '/', label: 'Overview', shortLabel: 'Home', icon: LayoutGrid },
   { to: '/dtr', label: 'Daily Time Record', shortLabel: 'Time', icon: Clock },
   { to: '/standups', label: 'Standups', shortLabel: 'Standup', icon: CheckSquare },
-  { to: '/notes', label: 'Bug & TIL', shortLabel: 'Notes', icon: Code2 },
+  { to: '/notes', label: 'Notes', shortLabel: 'Notes', icon: Code2 },
 ]
 
 const systemNavItems = [
