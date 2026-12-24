@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Services\ReportService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ReportRangeRequest;
+use App\Http\Requests\Api\V1\WeeklyReportRequest;
 use App\Models\User;
 use Illuminate\Http\Response;
 
@@ -35,6 +36,24 @@ final class ReportController extends Controller
         $user = $request->user();
 
         $file = $this->reportService->exportStandupMarkdown($user, $request->fromDate(), $request->toDate());
+
+        return response($file->contents, 200, [
+            'Content-Type' => $file->mimeType,
+            'Content-Disposition' => sprintf('attachment; filename="%s"', $file->filename),
+        ]);
+    }
+
+    public function weeklyPdf(WeeklyReportRequest $request): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $file = $this->reportService->exportWeeklyAccomplishmentPdf(
+            user: $user,
+            fromDate: $request->fromDate(),
+            toDate: $request->toDate(),
+            overrides: $request->reportOverrides(),
+        );
 
         return response($file->contents, 200, [
             'Content-Type' => $file->mimeType,

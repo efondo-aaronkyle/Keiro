@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Domain;
 
+use App\Domain\Contracts\ReportExporterInterface;
 use App\Domain\Strategies\LastWriteWinsResolver;
 use App\Domain\Strategies\OvertimeAwareShiftCalculator;
 use App\Domain\Strategies\StandardShiftCalculator;
+use App\Domain\Strategies\WeeklyReportPdfExporter;
 use App\Domain\ValueObjects\ShiftWindow;
 use Carbon\CarbonImmutable;
 use PHPUnit\Framework\TestCase;
@@ -46,5 +48,11 @@ final class StrategiesTest extends TestCase
         $this->assertTrue($resolver->shouldApply(CarbonImmutable::parse('2026-12-23T10:00:01Z'), $existing));
         $this->assertTrue($resolver->shouldApply(CarbonImmutable::parse('2026-12-23T10:00:00Z'), $existing));
         $this->assertFalse($resolver->shouldApply(CarbonImmutable::parse('2026-12-23T09:59:59Z'), $existing));
+    }
+
+    public function test_weekly_report_pdf_exporter_implements_report_exporter_interface(): void
+    {
+        $exporter = new WeeklyReportPdfExporter;
+        $this->assertInstanceOf(ReportExporterInterface::class, $exporter);
     }
 }
