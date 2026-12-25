@@ -52,6 +52,12 @@
 | :--- | :--- | :--- |
 | **ANA-01** | As an intern, I can view my OJT hours progress, weekly hours velocity chart, standup streak, and recent notes on one clean overview. | Powered by `shadcn-vue` Charts (Unovis), `tabular-nums`, and works from local IndexedDB data even offline. |
 
+### Module 7: Intern Task Board & Standup Auto-Fill
+| ID | User Story | Acceptance Criteria |
+| :--- | :--- | :--- |
+| **TSK-01** | As an intern, I can create, edit, prioritize (`low`, `medium`, `high`), set due dates, and move tasks across **To Do**, **In Progress**, and **Done** offline or online. | Stored in PostgreSQL (`tasks`) and IndexedDB (`keiroDb.tasks`), synced as the 5th entity (`task`) via `TaskSyncHandler` registered in `SyncHandlerRegistry` with zero edits to `SyncEngineService`. |
+| **TSK-02** | As an intern, I can click **Fill from Tasks** inside Daily Standups to auto-populate my check-in. | Reads local IndexedDB tasks offline to pre-fill *Yesterday* from completed (`Done`) tasks and *Today* from active (`In Progress` / `To Do`) tasks. |
+
 ---
 
 ## 3. Non-Functional Requirements
