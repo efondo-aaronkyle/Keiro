@@ -3,6 +3,7 @@ import {
   type LocalDevNote,
   type LocalInternshipProfile,
   type LocalStandupEntry,
+  type LocalTask,
   type LocalTimeLog,
 } from '@/db/keiro-db'
 import { enqueueOfflineMutation } from '@/db/sync-client'
@@ -209,5 +210,75 @@ export const profileRepo = {
     })
 
     return updated
+  },
+}
+
+export const taskRepo = {
+  async listActive(): Promise<LocalTask[]> {
+    const all = await keiroDb.tasks.toArray()
+    return all
+      .filter((item) => item.deleted_at === null)
+      .sort((a, b) => b.client_updated_at.localeCompare(a.client_updated_at))
+  },
+
+  async upsert(task: LocalTask): Promise<LocalTask> {
+    const nowIso = new Date().toISOString()
+    const completedAt =
+      task.status === 'done' ? (task.completed_at ?? nowIso) : null
+
+    const updated: LocalTask = {
+      ...task,
+      completed_at: completedAt,
+      client_updated_at: nowIso,
+      deleted_at: null,
+    }
+
+    await keiroDb.tasks.put(updated)
+    await enqueueOfflineMutation({
+      entity_type: 'task',
+      entity_id: updated.id,
+      operation: 'upsert',
+      payload: {
+        title: updated.title,
+        description: updated.description,
+        status: updated.status,
+        priority: updated.priority,
+        due_date: updated.due_date,
+        completed_at: updated.completed_at,
+      },
+      client_updated_at: updated.client_updated_at,
+    })
+
+    return updated
+  },
+
+  async updateStatus(id: string, status: LocalTask['status']): Promise<LocalTask | null> {
+    const existing = await keiroDb.tasks.get(id)
+    if (!existing) return null
+    return this.upsert({
+      ...existing,
+      status,
+      completed_at: status === 'done' ? new Date().toISOString() : null,
+    })
+  },
+
+  async softDelete(id: string): Promise<void> {
+    const existing = await keiroDb.tasks.get(id)
+    if (!existing) return
+
+    const nowIso = new Date().toISOString()
+    await keiroDb.tasks.put({
+      ...existing,
+      deleted_at: nowIso,
+      client_updated_at: nowIso,
+    })
+
+    await enqueueOfflineMutation({
+      entity_type: 'task',
+      entity_id: id,
+      operation: 'delete',
+      payload: {},
+      client_updated_at: nowIso,
+    })
   },
 }

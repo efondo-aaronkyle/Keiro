@@ -2,6 +2,7 @@ import type {
   LocalDevNote,
   LocalInternshipProfile,
   LocalStandupEntry,
+  LocalTask,
   LocalTimeLog,
 } from '@/db/keiro-db'
 
@@ -49,7 +50,7 @@ export interface AuthPayload {
 
 export interface SyncPushMutationDto {
   mutation_id: string
-  entity_type: 'time_log' | 'standup_entry' | 'dev_note' | 'internship_profile'
+  entity_type: 'time_log' | 'standup_entry' | 'dev_note' | 'internship_profile' | 'task'
   entity_id: string
   operation: 'upsert' | 'delete'
   payload: Record<string, unknown>
@@ -74,6 +75,7 @@ export interface SyncPullResponse {
     standup_entry?: LocalStandupEntry[]
     dev_note?: LocalDevNote[]
     internship_profile?: LocalInternshipProfile[]
+    task?: LocalTask[]
   }
   server_time: string
 }

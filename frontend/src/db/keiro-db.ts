@@ -45,9 +45,21 @@ export interface LocalDevNote {
   deleted_at: string | null
 }
 
+export interface LocalTask {
+  id: string
+  title: string
+  description: string
+  status: 'todo' | 'in_progress' | 'done'
+  priority: 'low' | 'medium' | 'high'
+  due_date: string | null
+  completed_at: string | null
+  client_updated_at: string
+  deleted_at: string | null
+}
+
 export interface SyncQueueMutation {
   mutation_id: string
-  entity_type: 'time_log' | 'standup_entry' | 'dev_note' | 'internship_profile'
+  entity_type: 'time_log' | 'standup_entry' | 'dev_note' | 'internship_profile' | 'task'
   entity_id: string
   operation: 'upsert' | 'delete'
   payload: Record<string, unknown>
@@ -65,6 +77,7 @@ export class KeiroOfflineDatabase extends Dexie {
   time_logs!: EntityTable<LocalTimeLog, 'id'>
   standup_entries!: EntityTable<LocalStandupEntry, 'id'>
   dev_notes!: EntityTable<LocalDevNote, 'id'>
+  tasks!: EntityTable<LocalTask, 'id'>
   sync_queue!: EntityTable<SyncQueueMutation, 'mutation_id'>
   sync_meta!: EntityTable<SyncMetaRecord, 'key'>
 
@@ -79,6 +92,16 @@ export class KeiroOfflineDatabase extends Dexie {
       sync_queue: 'mutation_id, entity_type, entity_id, created_at',
       sync_meta: 'key',
     })
+
+    this.version(3).stores({
+      internship_profiles: 'id, client_updated_at',
+      time_logs: 'id, work_date, client_updated_at, deleted_at',
+      standup_entries: 'id, entry_date, client_updated_at, deleted_at',
+      dev_notes: 'id, category, is_pinned, client_updated_at, deleted_at',
+      tasks: 'id, status, priority, due_date, client_updated_at, deleted_at',
+      sync_queue: 'mutation_id, entity_type, entity_id, created_at',
+      sync_meta: 'key',
+    })
   }
 
   async clearAllLocalData(): Promise<void> {
@@ -89,6 +112,7 @@ export class KeiroOfflineDatabase extends Dexie {
         this.time_logs,
         this.standup_entries,
         this.dev_notes,
+        this.tasks,
         this.sync_queue,
         this.sync_meta,
       ],
@@ -98,6 +122,7 @@ export class KeiroOfflineDatabase extends Dexie {
           this.time_logs.clear(),
           this.standup_entries.clear(),
           this.dev_notes.clear(),
+          this.tasks.clear(),
           this.sync_queue.clear(),
           this.sync_meta.clear(),
         ])
