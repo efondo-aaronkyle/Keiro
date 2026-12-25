@@ -24,7 +24,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await context.setOffline(true)
 
     // Log a manual 8h shift while offline
-    await page.getByRole('link', { name: 'Daily Time Record' }).click()
+    await page.getByRole('link', { name: 'Daily Time Record', exact: true }).click()
     await page.getByRole('button', { name: /Log Past Shift/i }).click()
     await page.getByPlaceholder('Brief note of what you worked on...').fill('Shipped offline sync E2E')
     await page.getByRole('button', { name: 'Save Shift' }).click()
@@ -32,7 +32,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByText('08h 00m').first()).toBeVisible()
 
     // Create & progress tasks offline on the Intern Task Board
-    await page.getByRole('link', { name: 'Tasks' }).click()
+    await page.getByRole('link', { name: 'Tasks', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
     await page.getByRole('button', { name: /New Task/i }).click()
     await page.getByLabel('Task Title').fill('Fix Sanctum token bug')
@@ -51,7 +51,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
 
     // Log a daily standup while offline using Fill from Tasks
-    await page.getByRole('link', { name: 'Standups' }).click()
+    await page.getByRole('link', { name: 'Standups', exact: true }).click()
     await page.getByRole('button', { name: /New Standup/i }).first().click()
     await page.getByRole('button', { name: /Fill from Tasks/i }).click()
     await expect(page.getByLabel('Yesterday')).toHaveValue(/- Fix Sanctum token bug/)
@@ -60,7 +60,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
 
     // Log a Note while offline
-    await page.getByRole('link', { name: 'Notes' }).click()
+    await page.getByRole('link', { name: 'Notes', exact: true }).click()
     await page.getByPlaceholder(/Note title/i).fill('Docker PHPUnit Isolation Fix')
     await page
       .getByPlaceholder(/Write in Markdown/i)
@@ -75,16 +75,26 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await context.setOffline(false)
     await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible({ timeout: 20_000 })
 
-    // 4. Reload page and verify synced persistence across Overview and Tasks
+    // 4. Reload page and verify synced persistence across Overview (incl. Activity Heatmap) and Tasks
     await page.reload()
-    await page.getByRole('link', { name: 'Overview' }).click()
+    await page.getByRole('link', { name: 'Overview', exact: true }).click()
     await expect(page.getByText('08h 00m').first()).toBeVisible()
-    await page.getByRole('link', { name: 'Tasks' }).click()
-    await expect(page.getByText('Fix Sanctum token bug')).toBeVisible()
-    await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Attendance & Activity/i })).toBeVisible()
+    const dayDetails = page.getByLabel('Selected day details')
+    await expect(dayDetails).toBeVisible()
+    await expect(dayDetails.getByText('Shipped offline sync E2E')).toBeVisible()
+    await expect(dayDetails.getByText('Fix Sanctum token bug')).toBeVisible()
+    await expect(dayDetails.getByText('Logged', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: '3M' }).click()
+    await expect(dayDetails).toBeVisible()
+
+    await page.getByRole('link', { name: 'Tasks', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
+    await expect(page.getByText('Fix Sanctum token bug', { exact: true })).toBeVisible()
+    await expect(page.getByText('Verify Playwright offline sync', { exact: true })).toBeVisible()
 
     // 5. Verify DTR PDF Export downloads a valid PDF file
-    await page.getByRole('link', { name: 'Daily Time Record' }).click()
+    await page.getByRole('link', { name: 'Daily Time Record', exact: true }).click()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: /Export PDF/i }).click(),
@@ -92,7 +102,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     expect(download.suggestedFilename()).toMatch(/^keiro-dtr-.*\.pdf$/)
 
     // 6. Verify Weekly Accomplishment Report auto-compiles and downloads a valid PDF file
-    await page.getByRole('link', { name: 'Weekly Report' }).click()
+    await page.getByRole('link', { name: 'Weekly Report', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Weekly Report' })).toBeVisible()
     await expect(page.getByText('08h 00m').first()).toBeVisible()
     const [weeklyDownload] = await Promise.all([

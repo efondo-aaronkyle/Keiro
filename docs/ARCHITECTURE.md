@@ -311,3 +311,9 @@ sequenceDiagram
 1. **Idempotency:** Retrying a failed network request with the same `mutation_id` is safely ignored via the unique index on `sync_mutation_logs(user_id, mutation_id)`.
 2. **Zero Cross-User Spoofing:** If a client sends an `entity_id` UUID belonging to another user, the sync handler rejects that mutation with `FORBIDDEN` without leaking existence.
 3. **Deterministic Multi-Device Merge:** `LastWriteWinsResolver` compares `client_updated_at` timestamps; soft-delete tombstones (`deleted_at`) prevent deleted notes from resurrecting on another device.
+
+---
+
+## 6. Offline Client Analytics & Activity Heatmap
+- **Zero Extra Tables:** Overview analytics (`frontend/src/lib/analytics.ts` and `frontend/src/lib/heatmap.ts`) aggregate purely from synced IndexedDB stores (`time_logs`, `standup_entries`, `tasks`) normalized into the user's configured IANA timezone.
+- **Activity Heatmap Pipeline:** `buildActivityHeatmap()` maps each day in a 12-week (`3M`), 26-week (`6M`), or 52-week (`1Y`) Sunday–Saturday window to an intensity level (`0–4`) based on net shift minutes (matching backend `WorkDuration` integer-minute math and `InternshipGoal` 8h daily target), standup completion, and completed tasks, computing active-day totals and current/best attendance streaks instantaneously offline.

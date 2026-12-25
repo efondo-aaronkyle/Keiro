@@ -5,14 +5,15 @@ import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import SpotlightCard from '@/components/motion/SpotlightCard.vue'
+import ActivityHeatmap from '@/components/shared/ActivityHeatmap.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import StatCard from '@/components/shared/StatCard.vue'
 import WeeklyVelocityChart from '@/components/shared/WeeklyVelocityChart.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { LocalDevNote, LocalStandupEntry, LocalTimeLog } from '@/db/keiro-db'
-import { devNoteRepo, standupRepo, timeLogRepo } from '@/db/repositories'
+import type { LocalDevNote, LocalStandupEntry, LocalTask, LocalTimeLog } from '@/db/keiro-db'
+import { devNoteRepo, standupRepo, taskRepo, timeLogRepo } from '@/db/repositories'
 import {
   buildWeeklyVelocity,
   calculateStandupStreak,
@@ -30,6 +31,7 @@ const loading = ref<boolean>(true)
 const logs = ref<LocalTimeLog[]>([])
 const standups = ref<LocalStandupEntry[]>([])
 const notes = ref<LocalDevNote[]>([])
+const tasks = ref<LocalTask[]>([])
 
 const skeletonBarHeights = [34, 58, 42, 74, 48, 30, 82]
 
@@ -66,14 +68,16 @@ async function loadOverview(showSkeleton = false): Promise<void> {
   if (showSkeleton) {
     loading.value = true
   }
-  const [l, s, n] = await Promise.all([
+  const [l, s, n, t] = await Promise.all([
     timeLogRepo.listActive(),
     standupRepo.listActive(),
     devNoteRepo.listActive(),
+    taskRepo.listActive(),
   ])
   logs.value = l
   standups.value = s
   notes.value = n
+  tasks.value = t
   loading.value = false
 }
 
@@ -164,6 +168,30 @@ onMounted(() => {
         </div>
       </section>
 
+      <section class="rounded-xl border border-border bg-card p-5 space-y-5" aria-label="Loading activity heatmap">
+        <div class="flex items-center justify-between gap-3">
+          <div class="space-y-1.5">
+            <Skeleton class="h-4 w-40" />
+            <Skeleton class="h-3.5 w-72" />
+          </div>
+          <Skeleton class="h-7 w-28 rounded-md" />
+        </div>
+        <div class="grid grid-cols-2 gap-4 border-y border-border/70 py-3.5 sm:grid-cols-4">
+          <div v-for="idx in 4" :key="idx" class="space-y-1.5">
+            <Skeleton class="h-3 w-16" />
+            <Skeleton class="h-4 w-14" />
+          </div>
+        </div>
+        <Skeleton class="h-32 w-full rounded-lg" />
+        <div class="grid grid-cols-1 gap-4 border-t border-border/70 pt-4 md:grid-cols-3">
+          <div v-for="idx in 3" :key="idx" class="space-y-2">
+            <Skeleton class="h-3.5 w-24" />
+            <Skeleton class="h-3 w-40" />
+            <Skeleton class="h-3 w-28" />
+          </div>
+        </div>
+      </section>
+
       <section class="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Loading recent activity">
         <article
           v-for="idx in 2"
@@ -250,7 +278,17 @@ onMounted(() => {
         <WeeklyVelocityChart :points="weeklyVelocity" />
       </BlurFade>
 
-      <BlurFade :delay="0.22">
+      <BlurFade :delay="0.21">
+        <ActivityHeatmap
+          :logs="logs"
+          :standups="standups"
+          :tasks="tasks"
+          :today-date="todayDate"
+          :timezone="timezone"
+        />
+      </BlurFade>
+
+      <BlurFade :delay="0.24">
         <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SpotlightCard>
             <div class="flex h-full flex-col justify-between p-5 space-y-4">
