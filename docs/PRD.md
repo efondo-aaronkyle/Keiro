@@ -51,6 +51,7 @@
 | ID | User Story | Acceptance Criteria |
 | :--- | :--- | :--- |
 | **ANA-01** | As an intern, I can view my OJT hours progress, weekly hours velocity chart, standup streak, and recent notes on one clean overview. | Powered by `shadcn-vue` Charts (Unovis), `tabular-nums`, and works from local IndexedDB data even offline. |
+| **ANA-02** | As an intern, I can inspect a GitHub-style **Attendance & Activity Heatmap** across 3M, 6M, or 1Y on Overview, even offline. | Pure client-side date-bucket aggregator maps shifts, standups, and completed tasks onto a monochrome intensity grid with live hover readouts, tooltips, attendance streak metrics, and always-visible click-to-inspect day details — zero extra database tables required. |
 
 ### Module 7: Intern Task Board & Standup Auto-Fill
 | ID | User Story | Acceptance Criteria |
