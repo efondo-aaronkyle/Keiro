@@ -5,6 +5,7 @@ import {
   Code2,
   FileText,
   LayoutGrid,
+  ListTodo,
   LogOut,
   Monitor,
   Moon,
@@ -65,9 +66,18 @@ const paletteOpen = ref<boolean>(false)
 const workspaceNavItems = [
   { to: '/', label: 'Overview', shortLabel: 'Home', icon: LayoutGrid },
   { to: '/dtr', label: 'Daily Time Record', shortLabel: 'Time', icon: Clock },
+  { to: '/tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
   { to: '/standups', label: 'Standups', shortLabel: 'Standup', icon: CheckSquare },
   { to: '/notes', label: 'Notes', shortLabel: 'Notes', icon: Code2 },
   { to: '/reports', label: 'Weekly Report', shortLabel: 'Report', icon: FileText },
+]
+
+const mobileTabItems = [
+  workspaceNavItems[0]!,
+  workspaceNavItems[1]!,
+  workspaceNavItems[2]!,
+  workspaceNavItems[3]!,
+  workspaceNavItems[4]!,
 ]
 
 const systemNavItems = [
@@ -398,13 +408,13 @@ onUnmounted(() => {
       </div>
     </SidebarInset>
 
-    <!-- Mobile Bottom Navigation Bar (iOS PWA safe-area ready) -->
+    <!-- Mobile Bottom Navigation Bar (5 primary thumb tabs; Report & Settings in drawer) -->
     <nav
       aria-label="Mobile navigation"
-      class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-background/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
+      class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xs md:hidden"
     >
       <RouterLink
-        v-for="item in allNavItems"
+        v-for="item in mobileTabItems"
         :key="item.to"
         :to="item.to"
         class="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg text-[11px] transition-colors"

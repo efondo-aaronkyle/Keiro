@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
@@ -35,9 +36,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { LocalStandupEntry } from '@/db/keiro-db'
-import { standupRepo } from '@/db/repositories'
+import { standupRepo, taskRepo } from '@/db/repositories'
 import { calculateStandupStreak } from '@/lib/analytics'
 import { downloadStandupMarkdown, formatStandupForClipboard } from '@/lib/reports'
+import { buildStandupAutofillFromTasks } from '@/lib/tasks'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
 import { getWorkDateInTimezone } from '@/stores/timer'
@@ -139,6 +141,27 @@ function openEditDialog(entry: LocalStandupEntry): void {
   formToday.value = entry.today
   formBlockers.value = entry.blockers
   formDialogOpen.value = true
+}
+
+async function handleFillFromTasks(): Promise<void> {
+  const activeTasks = await taskRepo.listActive()
+  const filled = buildStandupAutofillFromTasks(activeTasks)
+
+  if (filled.completedCount === 0 && filled.activeCount === 0) {
+    toast.info('No tasks on your board yet. Add tasks first to auto-fill.')
+    return
+  }
+
+  if (filled.yesterday) {
+    formYesterday.value = filled.yesterday
+  }
+  if (filled.today) {
+    formToday.value = filled.today
+  }
+
+  toast.success(
+    `Filled from ${filled.completedCount} completed and ${filled.activeCount} active ${filled.activeCount === 1 ? 'task' : 'tasks'}.`,
+  )
 }
 
 async function loadEntries(showSkeleton = false): Promise<void> {
@@ -516,13 +539,33 @@ onMounted(() => {
         </DialogHeader>
 
         <form class="space-y-4" @submit.prevent="handleSaveForm">
-          <div class="space-y-1.5">
-            <Label for="std-date" class="text-xs text-muted-foreground">Date</Label>
-            <DatePicker id="std-date" v-model="formDate" aria-label="Standup date" />
-            <p v-if="existingForFormDate" class="text-[11px] text-muted-foreground">
-              You already have an update for {{ formatDisplayDate(formDate).main }} — saving will update it.
-            </p>
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div class="flex-1 min-w-[160px] space-y-1.5">
+              <Label for="std-date" class="text-xs text-muted-foreground">Date</Label>
+              <DatePicker id="std-date" v-model="formDate" aria-label="Standup date" />
+            </div>
+
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="h-9 px-3 text-xs cursor-pointer"
+                  @click="handleFillFromTasks"
+                >
+                  <Sparkles class="h-3.5 w-3.5" />
+                  Fill from Tasks
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent class="text-xs">
+                Auto-fill Yesterday from Done tasks and Today from In Progress tasks
+              </TooltipContent>
+            </Tooltip>
           </div>
+          <p v-if="existingForFormDate" class="-mt-2 text-[11px] text-muted-foreground">
+            You already have an update for {{ formatDisplayDate(formDate).main }} — saving will update it.
+          </p>
 
           <div class="space-y-1.5">
             <Label for="std-yesterday" class="text-xs text-muted-foreground">Yesterday</Label>

@@ -4,6 +4,7 @@ import NotesView from '@/features/notes/NotesView.vue'
 import WeeklyReportView from '@/features/reports/WeeklyReportView.vue'
 import SettingsView from '@/features/settings/SettingsView.vue'
 import StandupsView from '@/features/standups/StandupsView.vue'
+import TasksView from '@/features/tasks/TasksView.vue'
 import DtrView from '@/features/timelogs/DtrView.vue'
 import AppShell from '@/layouts/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +26,7 @@ export const router = createRouter({
       children: [
         { path: '', name: 'home', component: HomeView },
         { path: 'dtr', name: 'dtr', component: DtrView },
+        { path: 'tasks', name: 'tasks', component: TasksView },
         { path: 'standups', name: 'standups', component: StandupsView },
         { path: 'notes', name: 'notes', component: NotesView },
         { path: 'reports', name: 'reports', component: WeeklyReportView },
