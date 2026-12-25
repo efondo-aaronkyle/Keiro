@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Enums\NoteCategory;
+use App\Domain\Enums\TaskPriority;
+use App\Domain\Enums\TaskStatus;
 use App\Models\DevNote;
+use App\Models\Task;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -162,5 +165,96 @@ final class SyncApiTest extends TestCase
             'id' => $victimNoteId,
             'title' => 'Private Note',
         ]);
+    }
+
+    public function test_task_entity_syncs_via_open_closed_registry_and_blocks_cross_user_spoofing(): void
+    {
+        $owner = User::factory()->create();
+        $attacker = User::factory()->create();
+        $taskId = (string) Str::uuid();
+        $now = CarbonImmutable::now('UTC');
+
+        Sanctum::actingAs($owner);
+
+        $this->postJson('/api/v1/sync', [
+            'mutations' => [
+                [
+                    'mutation_id' => (string) Str::uuid(),
+                    'entity_type' => 'task',
+                    'entity_id' => $taskId,
+                    'operation' => 'upsert',
+                    'payload' => [
+                        'title' => 'Fix Sanctum token expiry bug',
+                        'description' => 'Review token refresh middleware.',
+                        'status' => TaskStatus::InProgress->value,
+                        'priority' => TaskPriority::High->value,
+                        'due_date' => '2026-12-28',
+                    ],
+                    'client_updated_at' => $now->toIso8601String(),
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.outcomes.0.status', 'applied');
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $taskId,
+            'user_id' => $owner->id,
+            'title' => 'Fix Sanctum token expiry bug',
+            'status' => 'in_progress',
+            'priority' => 'high',
+        ]);
+
+        // Transition to Done and verify completed_at is populated and returned on pull
+        $doneTime = $now->addMinutes(5);
+        $this->postJson('/api/v1/sync', [
+            'mutations' => [
+                [
+                    'mutation_id' => (string) Str::uuid(),
+                    'entity_type' => 'task',
+                    'entity_id' => $taskId,
+                    'operation' => 'upsert',
+                    'payload' => [
+                        'title' => 'Fix Sanctum token expiry bug',
+                        'description' => 'PR merged.',
+                        'status' => TaskStatus::Done->value,
+                        'priority' => TaskPriority::High->value,
+                        'due_date' => '2026-12-28',
+                        'completed_at' => $doneTime->toIso8601String(),
+                    ],
+                    'client_updated_at' => $doneTime->toIso8601String(),
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.outcomes.0.status', 'applied');
+
+        $pull = $this->getJson('/api/v1/sync')->assertOk();
+        $pull->assertJsonPath('data.changes.task.0.id', $taskId);
+        $pull->assertJsonPath('data.changes.task.0.status', 'done');
+        $this->assertNotNull($pull->json('data.changes.task.0.completed_at'));
+
+        // Attacker cannot mutate owner's task UUID
+        Sanctum::actingAs($attacker);
+
+        $this->postJson('/api/v1/sync', [
+            'mutations' => [
+                [
+                    'mutation_id' => (string) Str::uuid(),
+                    'entity_type' => 'task',
+                    'entity_id' => $taskId,
+                    'operation' => 'upsert',
+                    'payload' => [
+                        'title' => 'Tampered Task',
+                        'status' => TaskStatus::Todo->value,
+                    ],
+                    'client_updated_at' => $doneTime->addMinute()->toIso8601String(),
+                ],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.outcomes.0.status', 'rejected_forbidden');
+
+        $this->assertSame('Fix Sanctum token expiry bug', Task::query()->findOrFail($taskId)->title);
     }
 }

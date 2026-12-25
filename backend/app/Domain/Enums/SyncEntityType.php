@@ -10,4 +10,5 @@ enum SyncEntityType: string
     case StandupEntry = 'standup_entry';
     case DevNote = 'dev_note';
     case InternshipProfile = 'internship_profile';
+    case Task = 'task';
 }

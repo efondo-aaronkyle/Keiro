@@ -11,6 +11,7 @@ use App\Domain\Strategies\OvertimeAwareShiftCalculator;
 use App\Domain\Sync\Handlers\DevNoteSyncHandler;
 use App\Domain\Sync\Handlers\InternshipProfileSyncHandler;
 use App\Domain\Sync\Handlers\StandupEntrySyncHandler;
+use App\Domain\Sync\Handlers\TaskSyncHandler;
 use App\Domain\Sync\Handlers\TimeLogSyncHandler;
 use App\Domain\Sync\SyncHandlerRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -31,6 +32,7 @@ final class AppServiceProvider extends ServiceProvider
             $app->make(StandupEntrySyncHandler::class),
             $app->make(DevNoteSyncHandler::class),
             $app->make(InternshipProfileSyncHandler::class),
+            $app->make(TaskSyncHandler::class),
         ]));
     }
 
