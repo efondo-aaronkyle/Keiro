@@ -5,6 +5,7 @@ import {
   Code2,
   FileText,
   LayoutGrid,
+  ListTodo,
   RefreshCw,
   Search,
   Settings,
@@ -39,7 +40,7 @@ interface CommandItem {
   group: 'Navigation & Actions' | 'Saved Notes'
   label: string
   hint: string
-  icon: 'overview' | 'dtr' | 'standups' | 'notes' | 'reports' | 'settings' | 'sync' | 'note-item'
+  icon: 'overview' | 'dtr' | 'tasks' | 'standups' | 'notes' | 'reports' | 'settings' | 'sync' | 'note-item'
   action: () => void
 }
 
@@ -59,6 +60,14 @@ const staticCommands: CommandItem[] = [
     hint: 'Clock in/out & PDF reports',
     icon: 'dtr',
     action: () => void router.push('/dtr'),
+  },
+  {
+    id: 'tasks',
+    group: 'Navigation & Actions',
+    label: 'Go to Tasks',
+    hint: 'To Do / In Progress / Done',
+    icon: 'tasks',
+    action: () => void router.push('/tasks'),
   },
   {
     id: 'standups',
@@ -216,6 +225,7 @@ watch(
               <span class="flex items-center gap-3 min-w-0">
                 <LayoutGrid v-if="item.icon === 'overview'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Clock v-else-if="item.icon === 'dtr'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                <ListTodo v-else-if="item.icon === 'tasks'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <CheckSquare v-else-if="item.icon === 'standups'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Code2 v-else-if="item.icon === 'notes'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <FileText v-else-if="item.icon === 'reports'" class="h-4 w-4 shrink-0 text-muted-foreground" />

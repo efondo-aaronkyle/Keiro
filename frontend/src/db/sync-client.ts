@@ -79,6 +79,7 @@ export async function pullServerDeltas(): Promise<{ ok: boolean; pulledCount: nu
       keiroDb.standup_entries,
       keiroDb.dev_notes,
       keiroDb.internship_profiles,
+      keiroDb.tasks,
       keiroDb.sync_meta,
     ],
     async () => {
@@ -100,6 +101,11 @@ export async function pullServerDeltas(): Promise<{ ok: boolean; pulledCount: nu
       if (changes.internship_profile && changes.internship_profile.length > 0) {
         await keiroDb.internship_profiles.bulkPut(changes.internship_profile)
         pulledCount += changes.internship_profile.length
+      }
+
+      if (changes.task && changes.task.length > 0) {
+        await keiroDb.tasks.bulkPut(changes.task)
+        pulledCount += changes.task.length
       }
 
       await keiroDb.sync_meta.put({ key: LAST_SYNC_CURSOR_KEY, value: server_time })

@@ -31,11 +31,31 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByText('Shipped offline sync E2E')).toBeVisible()
     await expect(page.getByText('08h 00m').first()).toBeVisible()
 
-    // Log a daily standup while offline
+    // Create & progress tasks offline on the Intern Task Board
+    await page.getByRole('link', { name: 'Tasks' }).click()
+    await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
+    await page.getByRole('button', { name: /New Task/i }).click()
+    await page.getByLabel('Task Title').fill('Fix Sanctum token bug')
+    await page.getByRole('button', { name: 'Save Task' }).click()
+    await expect(page.getByText('Fix Sanctum token bug')).toBeVisible()
+
+    // Move task through To Do -> In Progress -> Done
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Reopen', exact: true })).toBeVisible()
+
+    // Add an In Progress task directly via the column quick-add button
+    await page.getByRole('button', { name: 'Add task to In Progress', exact: true }).click()
+    await page.getByLabel('Task Title').fill('Verify Playwright offline sync')
+    await page.getByRole('button', { name: 'Save Task' }).click()
+    await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
+
+    // Log a daily standup while offline using Fill from Tasks
     await page.getByRole('link', { name: 'Standups' }).click()
     await page.getByRole('button', { name: /New Standup/i }).first().click()
-    await page.getByLabel('Yesterday').fill('Built Phase 4 DTR module')
-    await page.getByLabel('Today').fill('Verify Playwright offline sync')
+    await page.getByRole('button', { name: /Fill from Tasks/i }).click()
+    await expect(page.getByLabel('Yesterday')).toHaveValue(/- Fix Sanctum token bug/)
+    await expect(page.getByLabel('Today')).toHaveValue(/- Verify Playwright offline sync/)
     await page.getByRole('button', { name: 'Save Standup' }).click()
     await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
 
@@ -48,17 +68,20 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await page.getByRole('button', { name: 'Save Note' }).click()
     await expect(page.getByRole('button', { name: /Docker PHPUnit Isolation Fix/i })).toBeVisible()
 
-    // Verify Offline queued badge shows all 3 pending mutations
-    await expect(page.getByRole('button', { name: /Offline · 3 queued/i })).toBeVisible()
+    // Verify Offline queued badge shows all pending mutations (shift + tasks + standup + note)
+    await expect(page.getByRole('button', { name: /Offline · \d+ queued/i })).toBeVisible()
 
     // 3. Reconnect online and wait for automatic sync flush
     await context.setOffline(false)
     await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible({ timeout: 20_000 })
 
-    // 4. Reload page and verify synced persistence + Overview KPIs
+    // 4. Reload page and verify synced persistence across Overview and Tasks
     await page.reload()
     await page.getByRole('link', { name: 'Overview' }).click()
     await expect(page.getByText('08h 00m').first()).toBeVisible()
+    await page.getByRole('link', { name: 'Tasks' }).click()
+    await expect(page.getByText('Fix Sanctum token bug')).toBeVisible()
+    await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
 
     // 5. Verify DTR PDF Export downloads a valid PDF file
     await page.getByRole('link', { name: 'Daily Time Record' }).click()

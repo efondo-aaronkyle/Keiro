@@ -26,6 +26,7 @@ erDiagram
     users ||--o{ time_logs : logs
     users ||--o{ standup_entries : writes
     users ||--o{ dev_notes : authors
+    users ||--o{ tasks : tracks
     users ||--o{ tags : owns
     users ||--o{ sync_mutation_logs : tracks
     tags ||--o{ taggables : categorizes
@@ -96,6 +97,21 @@ erDiagram
         timestamptz updated_at
     }
 
+    tasks {
+        uuid id PK
+        uuid user_id FK
+        varchar title
+        text description
+        varchar status "todo | in_progress | done"
+        varchar priority "low | medium | high"
+        date due_date "Nullable"
+        timestamptz completed_at "Nullable"
+        timestamptz client_updated_at
+        timestamptz deleted_at "Tombstone"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     tags {
         uuid id PK
         uuid user_id FK
@@ -124,7 +140,8 @@ erDiagram
 
 ### Key Indexes & Constraints
 - `time_logs(user_id, work_date)` — fast weekly/monthly DTR queries and PDF generation.
-- `time_logs(user_id, updated_at)`, `standup_entries(user_id, updated_at)`, `dev_notes(user_id, updated_at)` — fast incremental delta sync (`GET /api/v1/sync?since=...`).
+- `time_logs(user_id, updated_at)`, `standup_entries(user_id, updated_at)`, `dev_notes(user_id, updated_at)`, `tasks(user_id, updated_at)` — fast incremental delta sync (`GET /api/v1/sync?since=...`).
+- `tasks(user_id, status)` — fast kanban board grouping per user.
 - `sync_mutation_logs(user_id, mutation_id)` — **UNIQUE** constraint guaranteeing idempotent retries.
 - `tags(user_id, slug)` — **UNIQUE** constraint preventing duplicate user tags.
 - `taggables(taggable_type, taggable_id)` — fast polymorphic eager-loading (`with('tags')`).
@@ -161,10 +178,17 @@ classDiagram
         +string category
         +tags() MorphToMany
     }
+    class Task {
+        +TaskStatus status
+        +TaskPriority priority
+        +date due_date
+        +tags() MorphToMany
+    }
 
     BaseSyncableModel <|-- TimeLog
     BaseSyncableModel <|-- StandupEntry
     BaseSyncableModel <|-- DevNote
+    BaseSyncableModel <|-- Task
 
     class WorkDuration {
         <<ValueObject>>
