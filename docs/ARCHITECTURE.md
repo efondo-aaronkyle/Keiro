@@ -216,12 +216,16 @@ classDiagram
     class WeeklyReportPdfExporter {
         +export(ReportPayload payload) ExportedFile
     }
+    class FinalSummaryPdfExporter {
+        +export(ReportPayload payload) ExportedFile
+    }
     class MarkdownStandupExporter {
         +export(ReportPayload payload) ExportedFile
     }
 
     ReportExporterInterface <|.. PdfDtrExporter
     ReportExporterInterface <|.. WeeklyReportPdfExporter
+    ReportExporterInterface <|.. FinalSummaryPdfExporter
     ReportExporterInterface <|.. MarkdownStandupExporter
 
     class ShiftCalculatorInterface {
@@ -269,7 +273,7 @@ classDiagram
 | **Standups** | `GET /api/v1/standups` · `POST /api/v1/standups` · `PUT /api/v1/standups/{id}` · `DELETE /api/v1/standups/{id}` | Daily standup CRUD |
 | **Dev Notes** | `GET /api/v1/notes` · `POST /api/v1/notes` · `PUT /api/v1/notes/{id}` · `DELETE /api/v1/notes/{id}` | Bug/TIL Markdown notes CRUD |
 | **Sync Engine** | `POST /api/v1/sync` · `GET /api/v1/sync?since={iso8601}` | Atomic idempotent batch push & incremental delta pull |
-| **Exports** | `GET /api/v1/reports/dtr.pdf?from=&to=` · `GET /api/v1/reports/standup.md?from=&to=` · `POST /api/v1/reports/weekly.pdf` | Server-generated Daily Time Record PDF, Standup Markdown, and editable Weekly Accomplishment Report PDF |
+| **Exports** | `GET /api/v1/reports/dtr.pdf?from=&to=` · `GET /api/v1/reports/standup.md?from=&to=` · `POST /api/v1/reports/weekly.pdf` · `POST /api/v1/reports/summary.pdf` | Server-generated Daily Time Record PDF, Standup Markdown, editable Weekly Accomplishment Report PDF, and Final Internship Summary PDF |
 
 ---
 
