@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import SpotlightCard from '@/components/motion/SpotlightCard.vue'
+import BackupRestoreCard from '@/components/shared/BackupRestoreCard.vue'
 import DatePicker from '@/components/shared/DatePicker.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Badge } from '@/components/ui/badge'
@@ -127,8 +128,10 @@ function resetChanges(): void {
   startDate.value = s.startDate
 }
 
-async function loadProfile(): Promise<void> {
-  loading.value = true
+async function loadProfile(showSkeleton = false): Promise<void> {
+  if (showSkeleton) {
+    loading.value = true
+  }
   const local = await profileRepo.getCurrent()
   const source = local ?? authStore.user?.internship_profile ?? null
 
@@ -189,7 +192,7 @@ async function handleSave(): Promise<void> {
 }
 
 onMounted(() => {
-  void loadProfile()
+  void loadProfile(true)
 })
 </script>
 
@@ -247,6 +250,22 @@ onMounted(() => {
           </div>
           <Skeleton class="h-9 w-full rounded-md" />
         </div>
+        <div class="rounded-xl border border-border bg-card p-5 space-y-4">
+          <div class="space-y-1.5">
+            <Skeleton class="h-4 w-36" />
+            <Skeleton class="h-3.5 w-64" />
+          </div>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div v-for="idx in 4" :key="idx" class="space-y-1">
+              <Skeleton class="h-3 w-14" />
+              <Skeleton class="h-5 w-10" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <Skeleton class="h-8 w-36 rounded-md" />
+            <Skeleton class="h-8 w-32 rounded-md" />
+          </div>
+        </div>
       </div>
 
       <div class="lg:col-span-5">
@@ -254,6 +273,22 @@ onMounted(() => {
           <Skeleton class="h-4 w-40" />
           <Skeleton class="h-36 w-full rounded-lg" />
           <Skeleton class="h-9 w-full rounded-md" />
+        </div>
+        <div class="rounded-xl border border-border bg-card p-5 space-y-4">
+          <div class="space-y-1.5">
+            <Skeleton class="h-4 w-36" />
+            <Skeleton class="h-3.5 w-64" />
+          </div>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div v-for="idx in 4" :key="idx" class="space-y-1">
+              <Skeleton class="h-3 w-14" />
+              <Skeleton class="h-5 w-10" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <Skeleton class="h-8 w-36 rounded-md" />
+            <Skeleton class="h-8 w-32 rounded-md" />
+          </div>
         </div>
       </div>
     </div>
@@ -409,6 +444,9 @@ onMounted(() => {
             </Select>
           </div>
         </section>
+
+        <!-- Card 3: Portable Offline Backup & Restore (.json) -->
+        <BackupRestoreCard @restored="loadProfile(false)" />
       </div>
 
       <!-- Right Column: Live Timesheet PDF Header Preview & Save Actions -->

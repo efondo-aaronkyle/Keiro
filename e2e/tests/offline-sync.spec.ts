@@ -122,5 +122,55 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
       page.getByRole('button', { name: /Download Final PDF/i }).click(),
     ])
     expect(summaryDownload.suggestedFilename()).toMatch(/^keiro-internship-summary-.*\.pdf$/)
+
+    // 8. Verify One-Click JSON Backup Export & Duplicate-Safe Restore inside Settings
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await expect(page.getByRole('heading', { name: /Backup & Restore/i })).toBeVisible()
+    const [backupDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Download Backup/i }).click(),
+    ])
+    expect(backupDownload.suggestedFilename()).toMatch(/^keiro-backup-.*\.json$/)
+
+    // Restore a synthetic backup containing 1 brand-new task and verify preview + merge
+    await page.getByRole('button', { name: /Restore from Backup/i }).click()
+    const syntheticBackup = {
+      app: 'keiro',
+      schema_version: 1,
+      exported_at: new Date().toISOString(),
+      account_hint: { name: 'Offline Tester', email: uniqueEmail },
+      data: {
+        profile: null,
+        time_logs: [],
+        tasks: [
+          {
+            id: crypto.randomUUID(),
+            title: 'Restored backup task',
+            description: 'Imported via Settings JSON restore',
+            status: 'todo',
+            priority: 'high',
+            due_date: null,
+            completed_at: null,
+            client_updated_at: new Date().toISOString(),
+            deleted_at: null,
+          },
+        ],
+        standup_entries: [],
+        dev_notes: [],
+      },
+    }
+    await page.getByLabel('Choose Keiro backup JSON file').setInputFiles({
+      name: 'keiro-test-restore.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(syntheticBackup), 'utf-8'),
+    })
+    const restorePreview = page.getByLabel('Backup restore preview')
+    await expect(restorePreview).toBeVisible()
+    await expect(restorePreview.getByText('+1 new')).toBeVisible()
+    await page.getByRole('button', { name: 'Restore 1 Record', exact: true }).click()
+    await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible({ timeout: 20_000 })
+
+    await page.getByRole('link', { name: 'Tasks', exact: true }).click()
+    await expect(page.getByText('Restored backup task', { exact: true })).toBeVisible()
   })
 })
