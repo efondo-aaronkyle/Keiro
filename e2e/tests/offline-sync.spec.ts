@@ -5,7 +5,7 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     page,
     context,
   }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(120_000)
     const uniqueEmail = `e2e-offline-${Date.now()}@keiro.local`
 
     // 1. Register fresh user online

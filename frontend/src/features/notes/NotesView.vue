@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import {
   Bold,
+  BookOpen,
+  Bug,
   Check,
   Code,
   Code2,
   Copy,
   Eye,
-  FileText,
+  GitPullRequest,
   Heading2,
   List,
   Pencil,
@@ -16,10 +18,11 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Users,
 } from 'lucide-vue-next'
 import { motion } from 'motion-v'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import SpotlightCard from '@/components/motion/SpotlightCard.vue'
@@ -45,9 +48,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { LocalDevNote } from '@/db/keiro-db'
 import { devNoteRepo } from '@/db/repositories'
 import { renderSafeMarkdown } from '@/lib/markdown'
+import {
+  applyNoteTemplateContent,
+  findNoteTemplateById,
+  NOTE_STARTER_TEMPLATES,
+  stripMarkdownForPreview,
+  type NoteStarterTemplate,
+} from '@/lib/note-templates'
 import { useSyncStore } from '@/stores/sync'
 
 const route = useRoute()
+const router = useRouter()
 const syncStore = useSyncStore()
 
 const loading = ref<boolean>(true)
@@ -105,31 +116,7 @@ const filterTabs: Array<{ value: 'all' | LocalDevNote['category']; label: string
   { value: 'architecture', label: 'Design' },
 ]
 
-const noteTemplates: Array<{
-  label: string
-  description: string
-  category: LocalDevNote['category']
-  content: string
-}> = [
-  {
-    label: 'Bug Fix',
-    description: 'Problem, root cause, and solution',
-    category: 'bug',
-    content: '## What Happened\n\n## Root Cause\n\n## How I Fixed It\n```ts\n// Paste code fix here\n```',
-  },
-  {
-    label: 'Lesson Learned',
-    description: 'Concept, takeaway, and example',
-    category: 'til',
-    content: '## Key Takeaway\n\n## Example\n```ts\n// Paste example here\n```\n\n## Why It Matters\n',
-  },
-  {
-    label: 'Code Snippet',
-    description: 'Reusable command or code block',
-    category: 'snippet',
-    content: '## Usage\n\n```ts\n// Paste reusable snippet here\n```',
-  },
-]
+const noteTemplates = NOTE_STARTER_TEMPLATES
 
 const selectedNote = computed<LocalDevNote | null>(() => {
   if (!selectedId.value) return null
@@ -248,13 +235,29 @@ function cancelEditing(): void {
   }
 }
 
-function applyTemplate(tpl: (typeof noteTemplates)[number]): void {
+function applyTemplate(tpl: NoteStarterTemplate): void {
   category.value = tpl.category
-  contentMarkdown.value = contentMarkdown.value.trim()
-    ? `${contentMarkdown.value.trim()}\n\n${tpl.content}`
-    : tpl.content
+  contentMarkdown.value = applyNoteTemplateContent(contentMarkdown.value, tpl)
   editorTab.value = 'write'
   templateMenuOpen.value = false
+
+  if (!title.value.trim()) {
+    void nextTick(() => {
+      document.getElementById('note-title')?.focus()
+    })
+  }
+}
+
+function handleRouteActionQuery(): void {
+  if (route.query.action === 'new') {
+    openNewNote()
+    const tplId = typeof route.query.template === 'string' ? route.query.template : ''
+    const tpl = tplId ? findNoteTemplateById(tplId) : null
+    if (tpl) {
+      applyTemplate(tpl)
+    }
+    void router.replace({ path: '/notes', query: {} })
+  }
 }
 
 function insertFormatting(type: 'heading' | 'bold' | 'list' | 'code'): void {
@@ -306,6 +309,8 @@ async function loadNotes(showSkeleton = false): Promise<void> {
     if (match) {
       openNoteReader(match)
     }
+  } else {
+    handleRouteActionQuery()
   }
   loading.value = false
 }
@@ -362,6 +367,15 @@ watch(
     if (typeof nextId === 'string') {
       const match = notes.value.find((n) => n.id === nextId)
       if (match) openNoteReader(match)
+    }
+  },
+)
+
+watch(
+  () => route.query.action,
+  (nextAction) => {
+    if (nextAction === 'new') {
+      handleRouteActionQuery()
     }
   },
 )
@@ -512,7 +526,7 @@ onMounted(() => {
                     {{ note.title }}
                   </p>
                   <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                    {{ note.content_markdown || 'No content yet.' }}
+                    {{ stripMarkdownForPreview(note.content_markdown) }}
                   </p>
                 </button>
               </li>
@@ -699,22 +713,26 @@ onMounted(() => {
                           Templates
                         </Button>
                       </PopoverTrigger>
-                      <PopoverContent align="end" :collision-padding="12" class="w-60 p-1.5 border-border bg-card">
+                      <PopoverContent align="end" :collision-padding="12" class="w-64 p-1.5 border-border bg-card">
                         <p class="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                          Insert Starter Template
+                          Starter Templates
                         </p>
                         <button
                           v-for="tpl in noteTemplates"
-                          :key="tpl.label"
+                          :key="tpl.id"
                           type="button"
                           class="flex w-full flex-col rounded-md px-2.5 py-2 text-left transition-colors hover:bg-accent cursor-pointer"
                           @click="applyTemplate(tpl)"
                         >
                           <span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                            <FileText class="h-3 w-3 text-muted-foreground" />
+                            <Bug v-if="tpl.icon === 'bug'" class="h-3.5 w-3.5 text-muted-foreground" />
+                            <Users v-else-if="tpl.icon === 'users'" class="h-3.5 w-3.5 text-muted-foreground" />
+                            <GitPullRequest v-else-if="tpl.icon === 'git-pull-request'" class="h-3.5 w-3.5 text-muted-foreground" />
+                            <BookOpen v-else-if="tpl.icon === 'book-open'" class="h-3.5 w-3.5 text-muted-foreground" />
+                            <Code2 v-else class="h-3.5 w-3.5 text-muted-foreground" />
                             {{ tpl.label }}
                           </span>
-                          <span class="text-[11px] text-muted-foreground">{{ tpl.description }}</span>
+                          <span class="mt-0.5 text-[11px] text-muted-foreground">{{ tpl.description }}</span>
                         </button>
                       </PopoverContent>
                     </Popover>
@@ -836,12 +854,40 @@ onMounted(() => {
                     </div>
                   </div>
 
+                  <!-- Compact Single-Row Starter Templates when composing a blank new note -->
+                  <div v-auto-animate="{ duration: 180, easing: 'ease-out' }">
+                    <div
+                      v-if="!selectedId && !contentMarkdown.trim()"
+                      class="rounded-lg border border-dashed border-border/80 bg-background/60 px-3 py-2.5 space-y-2"
+                    >
+                      <p class="text-[11px] text-muted-foreground">
+                        Start quickly with a template:
+                      </p>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <button
+                          v-for="tpl in noteTemplates"
+                          :key="`quick-${tpl.id}`"
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-border-hover hover:bg-accent cursor-pointer"
+                          @click="applyTemplate(tpl)"
+                        >
+                          <Bug v-if="tpl.icon === 'bug'" class="h-3 w-3 text-muted-foreground" />
+                          <Users v-else-if="tpl.icon === 'users'" class="h-3 w-3 text-muted-foreground" />
+                          <GitPullRequest v-else-if="tpl.icon === 'git-pull-request'" class="h-3 w-3 text-muted-foreground" />
+                          <BookOpen v-else-if="tpl.icon === 'book-open'" class="h-3 w-3 text-muted-foreground" />
+                          <Code2 v-else class="h-3 w-3 text-muted-foreground" />
+                          {{ tpl.shortLabel }}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
                   <Textarea
                     id="note-body"
                     v-model="contentMarkdown"
-                    rows="11"
+                    rows="9"
                     placeholder="Write in Markdown or use the formatting buttons above..."
-                    class="min-h-[240px] bg-background font-mono text-xs leading-relaxed"
+                    class="min-h-[200px] bg-background font-mono text-xs leading-relaxed"
                   />
                 </div>
 
