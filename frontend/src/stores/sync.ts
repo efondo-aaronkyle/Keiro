@@ -1,18 +1,48 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { keiroDb } from '@/db/keiro-db'
+import { keiroDb, type SyncQueueMutation } from '@/db/keiro-db'
 import { runFullOfflineSync } from '@/db/sync-client'
 
 export const useSyncStore = defineStore('sync', () => {
   const isOnline = ref<boolean>(navigator.onLine)
   const isSyncing = ref<boolean>(false)
   const pendingCount = ref<number>(0)
+  const pendingMutations = ref<SyncQueueMutation[]>([])
   const lastSyncedAt = ref<string | null>(null)
   const lastError = ref<string | null>(null)
+  const storagePersisted = ref<boolean | null>(null)
   let listenersAttached = false
 
   async function refreshPendingCount(): Promise<void> {
     pendingCount.value = await keiroDb.sync_queue.count()
+  }
+
+  async function refreshInspectorSnapshot(): Promise<void> {
+    await refreshPendingCount()
+
+    if (typeof keiroDb.sync_queue.toArray === 'function') {
+      const items = await keiroDb.sync_queue.toArray()
+      pendingMutations.value = items.sort((a, b) => a.created_at.localeCompare(b.created_at))
+    }
+
+    if (!lastSyncedAt.value && keiroDb.sync_meta && typeof keiroDb.sync_meta.get === 'function') {
+      const cursor = await keiroDb.sync_meta.get('last_sync_cursor')
+      if (cursor?.value) {
+        lastSyncedAt.value = cursor.value
+      }
+    }
+
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.storage &&
+      typeof navigator.storage.persisted === 'function'
+    ) {
+      try {
+        storagePersisted.value = await navigator.storage.persisted()
+      } catch {
+        storagePersisted.value = null
+      }
+    }
   }
 
   async function syncNow(): Promise<void> {
@@ -67,9 +97,12 @@ export const useSyncStore = defineStore('sync', () => {
     isOnline,
     isSyncing,
     pendingCount,
+    pendingMutations,
     lastSyncedAt,
     lastError,
+    storagePersisted,
     refreshPendingCount,
+    refreshInspectorSnapshot,
     syncNow,
     initLifecycleListeners,
   }

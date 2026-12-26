@@ -315,6 +315,7 @@ sequenceDiagram
 1. **Idempotency:** Retrying a failed network request with the same `mutation_id` is safely ignored via the unique index on `sync_mutation_logs(user_id, mutation_id)`.
 2. **Zero Cross-User Spoofing:** If a client sends an `entity_id` UUID belonging to another user, the sync handler rejects that mutation with `FORBIDDEN` without leaking existence.
 3. **Deterministic Multi-Device Merge:** `LastWriteWinsResolver` compares `client_updated_at` timestamps; soft-delete tombstones (`deleted_at`) prevent deleted notes from resurrecting on another device.
+4. **Transparent Outbox Inspection:** `SyncStatusBadge.vue` + `frontend/src/lib/sync-inspector.ts` expose live `sync_queue` breakdowns by entity type, last sync timestamp (`sync_meta.last_sync_cursor`), browser storage persistence (`navigator.storage.persisted()`), and manual sync/retry triggers directly from the app header.
 
 ---
 
