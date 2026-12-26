@@ -4,16 +4,27 @@ import {
   CheckSquare,
   Clock,
   Code2,
+  CornerDownLeft,
+  Download,
+  FilePlus2,
   FileText,
   LayoutGrid,
   ListTodo,
+  MessageSquarePlus,
+  Monitor,
+  Moon,
+  Play,
+  PlusSquare,
   RefreshCw,
   Search,
   Settings,
+  Sun,
   X,
 } from 'lucide-vue-next'
+import { motion } from 'motion-v'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import {
   Dialog,
   DialogContent,
@@ -22,132 +33,319 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import type { LocalDevNote } from '@/db/keiro-db'
-import { devNoteRepo } from '@/db/repositories'
+import type { LocalDevNote, LocalTask } from '@/db/keiro-db'
+import { devNoteRepo, taskRepo } from '@/db/repositories'
+import { buildLocalBackupSnapshot, downloadBackupFile } from '@/lib/backup'
+import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
+import { useThemeStore, type ThemePreference } from '@/stores/theme'
+import { getWorkDateInTimezone, useTimerStore } from '@/stores/timer'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const router = useRouter()
+const authStore = useAuthStore()
 const syncStore = useSyncStore()
+const themeStore = useThemeStore()
+const timerStore = useTimerStore()
+
 const query = ref<string>('')
 const activeIndex = ref<number>(0)
 const inputRef = ref<HTMLInputElement | null>(null)
+const listContainerRef = ref<HTMLElement | null>(null)
 const notes = ref<LocalDevNote[]>([])
+const tasks = ref<LocalTask[]>([])
+
+type CommandGroupName = 'Quick Actions' | 'Navigate' | 'Saved Notes' | 'Tasks'
+type CommandIconName =
+  | 'clock-action'
+  | 'new-task'
+  | 'new-standup'
+  | 'new-note'
+  | 'theme'
+  | 'backup'
+  | 'sync'
+  | 'overview'
+  | 'dtr'
+  | 'tasks'
+  | 'standups'
+  | 'notes'
+  | 'reports'
+  | 'summary'
+  | 'settings'
+  | 'note-item'
+  | 'task-item'
 
 interface CommandItem {
   id: string
-  group: 'Navigation & Actions' | 'Saved Notes'
+  group: CommandGroupName
   label: string
   hint: string
-  icon: 'overview' | 'dtr' | 'tasks' | 'standups' | 'notes' | 'reports' | 'summary' | 'settings' | 'sync' | 'note-item'
+  keywords?: string
+  icon: CommandIconName
   action: () => void
 }
 
-const staticCommands: CommandItem[] = [
+const timezone = computed<string>(
+  () => authStore.user?.internship_profile?.timezone || 'Asia/Manila',
+)
+
+const themeLabel = computed<string>(() => {
+  if (themeStore.preference === 'light') return 'Light'
+  if (themeStore.preference === 'dark') return 'Dark'
+  return 'System'
+})
+
+function cycleThemeWithToast(): void {
+  const order: ThemePreference[] = ['system', 'light', 'dark']
+  const idx = order.indexOf(themeStore.preference)
+  const next = order[(idx + 1) % order.length] ?? 'dark'
+  themeStore.setTheme(next)
+  const label = next === 'system' ? 'System' : next === 'light' ? 'Light' : 'Dark'
+  toast.success(`Theme switched to ${label}.`, { id: 'palette-theme' })
+}
+
+async function runQuickClockAction(): Promise<void> {
+  if (timerStore.isClockedIn) {
+    await router.push('/dtr')
+    return
+  }
+  await timerStore.clockIn(
+    timezone.value,
+    authStore.user?.internship_profile?.default_break_minutes ?? 60,
+  )
+  toast.success('Clocked in.')
+  await router.push('/dtr')
+}
+
+async function runQuickBackupDownload(): Promise<void> {
+  const accountHint = authStore.user
+    ? { name: authStore.user.name, email: authStore.user.email }
+    : null
+  const snapshot = await buildLocalBackupSnapshot(accountHint)
+  const todayStr = getWorkDateInTimezone(new Date(), timezone.value)
+  downloadBackupFile(snapshot.backup, todayStr)
+  toast.success('Backup downloaded to your device.', { id: 'palette-backup' })
+}
+
+const quickActionCommands = computed<CommandItem[]>(() => [
   {
-    id: 'overview',
-    group: 'Navigation & Actions',
+    id: 'action-clock',
+    group: 'Quick Actions',
+    label: timerStore.isClockedIn
+      ? `Active Shift · ${timerStore.formattedElapsed}`
+      : 'Clock In Now',
+    hint: timerStore.isClockedIn ? 'Open Daily Time Record' : 'Start shift timer',
+    keywords: 'clock in clock out timer shift dtr start work',
+    icon: 'clock-action',
+    action: () => void runQuickClockAction(),
+  },
+  {
+    id: 'action-new-task',
+    group: 'Quick Actions',
+    label: 'New Task',
+    hint: 'Add a task to your board',
+    keywords: 'create task ticket todo kanban',
+    icon: 'new-task',
+    action: () => void router.push({ path: '/tasks', query: { action: 'new' } }),
+  },
+  {
+    id: 'action-new-standup',
+    group: 'Quick Actions',
+    label: 'New Standup',
+    hint: "Log today's check-in",
+    keywords: 'create standup daily update yesterday today',
+    icon: 'new-standup',
+    action: () => void router.push({ path: '/standups', query: { action: 'new' } }),
+  },
+  {
+    id: 'action-new-note',
+    group: 'Quick Actions',
+    label: 'New Note',
+    hint: 'Write a note or pick a template',
+    keywords: 'create note bug fix meeting pr template markdown',
+    icon: 'new-note',
+    action: () => void router.push({ path: '/notes', query: { action: 'new' } }),
+  },
+  {
+    id: 'action-theme',
+    group: 'Quick Actions',
+    label: 'Toggle Theme',
+    hint: `Currently ${themeLabel.value}`,
+    keywords: 'dark light system mode appearance color',
+    icon: 'theme',
+    action: cycleThemeWithToast,
+  },
+  {
+    id: 'action-backup',
+    group: 'Quick Actions',
+    label: 'Download Backup',
+    hint: 'Save a copy to your device',
+    keywords: 'export backup json restore save data',
+    icon: 'backup',
+    action: () => void runQuickBackupDownload(),
+  },
+  {
+    id: 'action-sync',
+    group: 'Quick Actions',
+    label: 'Sync Data Now',
+    hint: 'Update across all devices',
+    keywords: 'refresh upload pull push sync',
+    icon: 'sync',
+    action: () => void syncStore.syncNow(),
+  },
+])
+
+const navigationCommands: CommandItem[] = [
+  {
+    id: 'nav-overview',
+    group: 'Navigate',
     label: 'Go to Overview',
-    hint: 'Hours summary & weekly chart',
+    hint: 'Hours, chart & heatmap',
     icon: 'overview',
     action: () => void router.push('/'),
   },
   {
-    id: 'dtr',
-    group: 'Navigation & Actions',
+    id: 'nav-dtr',
+    group: 'Navigate',
     label: 'Go to Daily Time Record',
-    hint: 'Clock in/out & PDF reports',
+    hint: 'Shifts & DTR PDF',
     icon: 'dtr',
     action: () => void router.push('/dtr'),
   },
   {
-    id: 'tasks',
-    group: 'Navigation & Actions',
+    id: 'nav-tasks',
+    group: 'Navigate',
     label: 'Go to Tasks',
     hint: 'To Do / In Progress / Done',
     icon: 'tasks',
     action: () => void router.push('/tasks'),
   },
   {
-    id: 'standups',
-    group: 'Navigation & Actions',
+    id: 'nav-standups',
+    group: 'Navigate',
     label: 'Go to Daily Standups',
-    hint: 'Yesterday / Today / Blockers',
+    hint: 'Daily progress updates',
     icon: 'standups',
     action: () => void router.push('/standups'),
   },
   {
-    id: 'notes',
-    group: 'Navigation & Actions',
+    id: 'nav-notes',
+    group: 'Navigate',
     label: 'Go to Notes',
-    hint: 'Saved notes & code snippets',
+    hint: 'Saved notes & templates',
     icon: 'notes',
     action: () => void router.push('/notes'),
   },
   {
-    id: 'reports',
-    group: 'Navigation & Actions',
+    id: 'nav-reports',
+    group: 'Navigate',
     label: 'Go to Weekly Report',
-    hint: 'Accomplishment PDF builder',
+    hint: 'Weekly accomplishment PDF',
     icon: 'reports',
     action: () => void router.push('/reports'),
   },
   {
-    id: 'summary',
-    group: 'Navigation & Actions',
+    id: 'nav-summary',
+    group: 'Navigate',
     label: 'Go to Internship Summary',
     hint: 'Resume bullets & final PDF',
     icon: 'summary',
     action: () => void router.push('/summary'),
   },
   {
-    id: 'settings',
-    group: 'Navigation & Actions',
+    id: 'nav-settings',
+    group: 'Navigate',
     label: 'Go to Internship Settings',
-    hint: 'Target hours & timezone',
+    hint: 'Hours, timezone & backup',
     icon: 'settings',
     action: () => void router.push('/settings'),
-  },
-  {
-    id: 'sync',
-    group: 'Navigation & Actions',
-    label: 'Sync Data Now',
-    hint: 'Update across all devices',
-    icon: 'sync',
-    action: () => void syncStore.syncNow(),
   },
 ]
 
 const filtered = computed<CommandItem[]>(() => {
   const q = query.value.trim().toLowerCase()
 
-  const matchingStatic = q
-    ? staticCommands.filter(
-        (item) => item.label.toLowerCase().includes(q) || item.hint.toLowerCase().includes(q),
-      )
-    : staticCommands
+  const matchCommand = (item: CommandItem): boolean => {
+    if (!q) return true
+    return (
+      item.label.toLowerCase().includes(q) ||
+      item.hint.toLowerCase().includes(q) ||
+      (item.keywords?.toLowerCase().includes(q) ?? false)
+    )
+  }
 
-  const matchingNotes: CommandItem[] = notes.value
-    .filter((note) => {
-      if (!q) return false
-      return (
-        note.title.toLowerCase().includes(q) || note.content_markdown.toLowerCase().includes(q)
-      )
-    })
-    .slice(0, 6)
-    .map((note) => ({
-      id: `note-${note.id}`,
-      group: 'Saved Notes',
-      label: note.title,
-      hint: note.category.toUpperCase(),
-      icon: 'note-item',
-      action: () => void router.push({ path: '/notes', query: { note: note.id } }),
-    }))
+  const actions = quickActionCommands.value.filter(matchCommand)
+  const nav = navigationCommands.filter(matchCommand)
 
-  return [...matchingStatic, ...matchingNotes]
+  const matchingNotes: CommandItem[] = q
+    ? notes.value
+        .filter(
+          (note) =>
+            note.title.toLowerCase().includes(q) ||
+            note.content_markdown.toLowerCase().includes(q),
+        )
+        .slice(0, 5)
+        .map((note) => ({
+          id: `note-${note.id}`,
+          group: 'Saved Notes',
+          label: note.title,
+          hint: note.category.toUpperCase(),
+          icon: 'note-item',
+          action: () => void router.push({ path: '/notes', query: { note: note.id } }),
+        }))
+    : []
+
+  const matchingTasks: CommandItem[] = q
+    ? tasks.value
+        .filter(
+          (task) =>
+            task.title.toLowerCase().includes(q) ||
+            task.description.toLowerCase().includes(q),
+        )
+        .slice(0, 5)
+        .map((task) => ({
+          id: `task-${task.id}`,
+          group: 'Tasks',
+          label: task.title,
+          hint: task.status === 'in_progress' ? 'In Progress' : task.status === 'done' ? 'Done' : 'To Do',
+          icon: 'task-item',
+          action: () => void router.push('/tasks'),
+        }))
+    : []
+
+  return [...actions, ...nav, ...matchingNotes, ...matchingTasks]
 })
+
+const groupedResults = computed<
+  Array<{ group: CommandGroupName; items: Array<{ item: CommandItem; flatIndex: number }> }>
+>(() => {
+  const groups: Array<{
+    group: CommandGroupName
+    items: Array<{ item: CommandItem; flatIndex: number }>
+  }> = []
+
+  filtered.value.forEach((item, flatIndex) => {
+    let bucket = groups.find((g) => g.group === item.group)
+    if (!bucket) {
+      bucket = { group: item.group, items: [] }
+      groups.push(bucket)
+    }
+    bucket.items.push({ item, flatIndex })
+  })
+
+  return groups
+})
+
+function scrollActiveCommandIntoView(): void {
+  void nextTick(() => {
+    const activeEl = listContainerRef.value?.querySelector<HTMLElement>(
+      `[data-cmd-index="${activeIndex.value}"]`,
+    )
+    activeEl?.scrollIntoView({ block: 'nearest' })
+  })
+}
 
 function execute(item: CommandItem): void {
   item.action()
@@ -161,9 +359,11 @@ function onInputKeydown(event: KeyboardEvent): void {
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     activeIndex.value = (activeIndex.value + 1) % filtered.value.length
+    scrollActiveCommandIntoView()
   } else if (event.key === 'ArrowUp') {
     event.preventDefault()
     activeIndex.value = (activeIndex.value - 1 + filtered.value.length) % filtered.value.length
+    scrollActiveCommandIntoView()
   } else if (event.key === 'Enter') {
     event.preventDefault()
     const selected = filtered.value[activeIndex.value]
@@ -173,6 +373,7 @@ function onInputKeydown(event: KeyboardEvent): void {
 
 watch(query, () => {
   activeIndex.value = 0
+  scrollActiveCommandIntoView()
 })
 
 watch(
@@ -181,7 +382,12 @@ watch(
     if (isOpen) {
       query.value = ''
       activeIndex.value = 0
-      notes.value = await devNoteRepo.listActive()
+      const [loadedNotes, loadedTasks] = await Promise.all([
+        devNoteRepo.listActive(),
+        taskRepo.listActive(),
+      ])
+      notes.value = loadedNotes
+      tasks.value = loadedTasks
       await nextTick()
       inputRef.value?.focus()
     }
@@ -194,11 +400,11 @@ watch(
     <DialogContent
       :show-close-button="false"
       aria-label="Quick command palette"
-      class="top-[18%] translate-y-0 gap-0 overflow-hidden border-border bg-card p-0 text-foreground shadow-2xl sm:max-w-lg"
+      class="top-[15%] translate-y-0 gap-0 overflow-hidden border-border bg-card p-0 text-foreground shadow-2xl sm:max-w-lg"
     >
       <DialogHeader class="sr-only">
         <DialogTitle>Quick command palette</DialogTitle>
-        <DialogDescription>Search pages, actions, or saved notes.</DialogDescription>
+        <DialogDescription>Run quick actions or search pages, notes, and tasks.</DialogDescription>
       </DialogHeader>
 
       <div class="flex items-center gap-2.5 border-b border-border px-4 py-3">
@@ -207,7 +413,7 @@ watch(
           ref="inputRef"
           v-model="query"
           type="text"
-          placeholder="Search pages, actions, or saved notes..."
+          placeholder="Run an action or search pages, notes, tasks..."
           class="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           @keydown="onInputKeydown"
         />
@@ -221,43 +427,87 @@ watch(
         </button>
       </div>
 
-      <ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-80">
-        <ul v-auto-animate class="p-2 space-y-0.5">
-          <li v-for="(item, idx) in filtered" :key="item.id">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors cursor-pointer"
-              :class="idx === activeIndex ? 'bg-accent text-foreground' : 'hover:bg-accent/60'"
-              @mouseenter="activeIndex = idx"
-              @click="execute(item)"
-            >
-              <span class="flex items-center gap-3 min-w-0">
-                <LayoutGrid v-if="item.icon === 'overview'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <Clock v-else-if="item.icon === 'dtr'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <ListTodo v-else-if="item.icon === 'tasks'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <CheckSquare v-else-if="item.icon === 'standups'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <Code2 v-else-if="item.icon === 'notes'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <FileText v-else-if="item.icon === 'reports'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <Award v-else-if="item.icon === 'summary'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <Settings v-else-if="item.icon === 'settings'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <FileText v-else-if="item.icon === 'note-item'" class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <RefreshCw v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span class="truncate font-medium text-foreground">{{ item.label }}</span>
-              </span>
-              <span class="shrink-0 font-mono text-[11px] text-muted-foreground">{{ item.hint }}</span>
-            </button>
-          </li>
-          <li v-if="filtered.length === 0" class="px-3 py-6 text-center text-xs text-muted-foreground">
-            No matching commands or notes.
-          </li>
-        </ul>
+      <ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-[360px]">
+        <div v-if="groupedResults.length > 0" ref="listContainerRef" class="p-2 space-y-2">
+          <div v-for="section in groupedResults" :key="section.group" class="space-y-0.5">
+            <p class="px-3 pt-1.5 pb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              {{ section.group }}
+            </p>
+            <ul class="space-y-0.5">
+              <li v-for="{ item, flatIndex } in section.items" :key="item.id">
+                <button
+                  type="button"
+                  :data-cmd-index="flatIndex"
+                  class="relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors cursor-pointer"
+                  :class="flatIndex === activeIndex ? 'text-foreground' : 'text-foreground/90'"
+                  @mouseenter="activeIndex = flatIndex"
+                  @click="execute(item)"
+                >
+                  <motion.span
+                    v-if="flatIndex === activeIndex"
+                    layout-id="keiro-cmd-active-row"
+                    :transition="{ type: 'spring', stiffness: 520, damping: 38 }"
+                    class="pointer-events-none absolute inset-0 rounded-lg bg-accent"
+                  />
+
+                  <span class="relative z-10 flex items-center gap-3 min-w-0">
+                    <template v-if="item.icon === 'clock-action'">
+                      <span
+                        v-if="timerStore.isClockedIn"
+                        class="flex h-4 w-4 shrink-0 items-center justify-center"
+                      >
+                        <span class="size-2 rounded-full bg-status-synced animate-pulse" />
+                      </span>
+                      <Play v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </template>
+                    <PlusSquare v-else-if="item.icon === 'new-task'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <MessageSquarePlus v-else-if="item.icon === 'new-standup'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <FilePlus2 v-else-if="item.icon === 'new-note'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <template v-else-if="item.icon === 'theme'">
+                      <Sun v-if="themeStore.preference === 'light'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <Moon v-else-if="themeStore.preference === 'dark'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <Monitor v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </template>
+                    <Download v-else-if="item.icon === 'backup'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <RefreshCw v-else-if="item.icon === 'sync'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <LayoutGrid v-else-if="item.icon === 'overview'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Clock v-else-if="item.icon === 'dtr'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <ListTodo v-else-if="item.icon === 'tasks' || item.icon === 'task-item'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <CheckSquare v-else-if="item.icon === 'standups'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Code2 v-else-if="item.icon === 'notes'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <FileText v-else-if="item.icon === 'reports' || item.icon === 'note-item'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Award v-else-if="item.icon === 'summary'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Settings v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span class="truncate font-medium text-foreground">{{ item.label }}</span>
+                  </span>
+
+                  <span class="relative z-10 flex shrink-0 items-center gap-2">
+                    <span class="font-mono text-[11px] text-muted-foreground">{{ item.hint }}</span>
+                    <kbd
+                      v-if="flatIndex === activeIndex"
+                      class="hidden sm:inline-flex h-5 items-center rounded border border-border bg-background px-1 text-muted-foreground"
+                    >
+                      <CornerDownLeft class="h-3 w-3" />
+                    </kbd>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div v-else class="px-3 py-8 text-center text-xs text-muted-foreground">
+          No matching actions, pages, notes, or tasks.
+        </div>
       </ScrollArea>
 
       <div
         class="flex items-center justify-between border-t border-border bg-background/50 px-4 py-2 font-mono text-[11px] text-muted-foreground"
       >
-        <span>↑↓ navigate · ↵ select · esc close</span>
-        <span>{{ notes.length === 1 ? '1 saved note' : `${notes.length} saved notes` }}</span>
+        <span>↑↓ navigate · ↵ run · esc close</span>
+        <span>
+          {{ notes.length }} {{ notes.length === 1 ? 'note' : 'notes' }} ·
+          {{ tasks.length }} {{ tasks.length === 1 ? 'task' : 'tasks' }}
+        </span>
       </div>
     </DialogContent>
   </Dialog>

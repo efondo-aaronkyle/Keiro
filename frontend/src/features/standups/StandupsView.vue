@@ -11,7 +11,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import CountUp from '@/components/motion/CountUp.vue'
@@ -44,6 +45,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
 import { getWorkDateInTimezone } from '@/stores/timer'
 
+const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const syncStore = useSyncStore()
 
@@ -239,8 +242,25 @@ async function confirmDelete(): Promise<void> {
   void syncStore.syncNow()
 }
 
+function handleRouteActionQuery(): void {
+  if (route.query.action === 'new') {
+    openNewDialog()
+    void router.replace({ path: '/standups', query: {} })
+  }
+}
+
+watch(
+  () => route.query.action,
+  (nextAction) => {
+    if (nextAction === 'new') {
+      handleRouteActionQuery()
+    }
+  },
+)
+
 onMounted(() => {
   void loadEntries(true)
+  handleRouteActionQuery()
 })
 </script>
 
