@@ -6,11 +6,15 @@ namespace App\Domain\Services;
 
 use App\Domain\DTOs\ExportedFile;
 use App\Domain\DTOs\ReportPayload;
+use App\Domain\Enums\TaskStatus;
+use App\Domain\Strategies\FinalSummaryPdfExporter;
 use App\Domain\Strategies\MarkdownStandupExporter;
 use App\Domain\Strategies\PdfDtrExporter;
 use App\Domain\Strategies\WeeklyReportPdfExporter;
 use App\Domain\ValueObjects\WorkDuration;
+use App\Models\DevNote;
 use App\Models\StandupEntry;
+use App\Models\Task;
 use App\Models\TimeLog;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -22,6 +26,7 @@ final readonly class ReportService
         private PdfDtrExporter $pdfDtrExporter,
         private MarkdownStandupExporter $markdownStandupExporter,
         private WeeklyReportPdfExporter $weeklyReportPdfExporter,
+        private FinalSummaryPdfExporter $finalSummaryPdfExporter,
     ) {}
 
     public function exportDtrPdf(User $user, CarbonImmutable $fromDate, CarbonImmutable $toDate): ExportedFile
@@ -254,5 +259,127 @@ final readonly class ReportService
         );
 
         return $this->weeklyReportPdfExporter->export($payload);
+    }
+
+    /**
+     * @param  array{
+     *   start_date?: ?string,
+     *   end_date?: ?string,
+     *   overview?: ?string,
+     *   resume_bullets?: ?list<string>,
+     *   skills?: ?list<string>,
+     *   notable_learnings?: ?string
+     * }  $overrides
+     */
+    public function exportFinalSummaryPdf(User $user, array $overrides = []): ExportedFile
+    {
+        $profile = $this->profileService->getOrCreateForUser($user);
+        $timezone = $profile->timezone ?: 'Asia/Manila';
+
+        $logs = TimeLog::query()
+            ->where('user_id', $user->id)
+            ->orderBy('work_date')
+            ->get();
+
+        $standupsCount = StandupEntry::query()
+            ->where('user_id', $user->id)
+            ->count();
+
+        $notes = DevNote::query()
+            ->where('user_id', $user->id)
+            ->orderByDesc('client_updated_at')
+            ->get();
+
+        $completedTasks = Task::query()
+            ->where('user_id', $user->id)
+            ->where('status', TaskStatus::Done->value)
+            ->orderByDesc('completed_at')
+            ->get();
+
+        $totalMinutes = 0;
+        $uniqueDates = [];
+        foreach ($logs as $log) {
+            $totalMinutes += $log->duration_minutes;
+            $uniqueDates[$log->work_date->toDateString()] = true;
+        }
+
+        $goal = $profile->toGoal(WorkDuration::fromMinutes($totalMinutes));
+
+        $todayUtc = CarbonImmutable::now($timezone)->startOfDay();
+        $firstLogDate = $logs->first()?->work_date;
+        $lastLogDate = $logs->last()?->work_date;
+
+        $fromDate = $this->parseDateOrFallback(
+            $overrides['start_date'] ?? null,
+            $profile->start_date !== null
+                ? CarbonImmutable::parse($profile->start_date->toDateString(), 'UTC')
+                : ($firstLogDate !== null
+                    ? CarbonImmutable::parse($firstLogDate->toDateString(), 'UTC')
+                    : $todayUtc),
+        );
+
+        $toDate = $this->parseDateOrFallback(
+            $overrides['end_date'] ?? null,
+            $lastLogDate !== null
+                ? CarbonImmutable::parse($lastLogDate->toDateString(), 'UTC')
+                : $todayUtc,
+        );
+
+        if ($toDate->lessThan($fromDate)) {
+            $toDate = $fromDate;
+        }
+
+        $autoBullets = [];
+        foreach ($completedTasks->take(8) as $task) {
+            $title = trim($task->title);
+            if ($title !== '' && ! in_array($title, $autoBullets, true)) {
+                $autoBullets[] = $title;
+            }
+        }
+
+        $resumeBullets = ($overrides['resume_bullets'] ?? null) !== null
+            ? $overrides['resume_bullets']
+            : $autoBullets;
+
+        $skills = ($overrides['skills'] ?? null) !== null
+            ? $overrides['skills']
+            : [];
+
+        $payload = new ReportPayload(
+            title: 'Keiro Final Internship Summary Report',
+            fromDate: $fromDate,
+            toDate: $toDate,
+            timezone: $timezone,
+            rows: [],
+            metadata: [
+                'intern_name' => $user->name,
+                'company_name' => $profile->company_name,
+                'supervisor_name' => $profile->supervisor_name,
+                'role_title' => $profile->role_title,
+                'cumulative_formatted' => $goal->completed->toFormattedString(),
+                'required_formatted' => $goal->required->toFormattedString(),
+                'completion_percent' => $goal->completionPercentage(),
+                'days_worked' => count($uniqueDates),
+                'shifts_count' => $logs->count(),
+                'completed_tasks_count' => $completedTasks->count(),
+                'standups_count' => $standupsCount,
+                'notes_count' => $notes->count(),
+                'overview' => $overrides['overview'] ?? null,
+                'resume_bullets' => $resumeBullets,
+                'skills' => $skills,
+                'notable_learnings' => $overrides['notable_learnings'] ?? null,
+            ],
+        );
+
+        return $this->finalSummaryPdfExporter->export($payload);
+    }
+
+    private function parseDateOrFallback(?string $dateStr, CarbonImmutable $fallback): CarbonImmutable
+    {
+        if ($dateStr === null || $dateStr === '') {
+            return $fallback;
+        }
+
+        return CarbonImmutable::createFromFormat('Y-m-d', $dateStr, 'UTC')?->startOfDay() ?? $fallback;
     }
 }

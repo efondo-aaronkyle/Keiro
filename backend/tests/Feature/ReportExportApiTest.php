@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Enums\ShiftType;
+use App\Domain\Enums\TaskPriority;
+use App\Domain\Enums\TaskStatus;
 use App\Models\StandupEntry;
+use App\Models\Task;
 use App\Models\TimeLog;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -151,6 +154,65 @@ final class ReportExportApiTest extends TestCase
         $this->postJson('/api/v1/reports/weekly.pdf', [
             'from' => '2026-12-27',
             'to' => '2026-12-21',
+        ])->assertUnprocessable();
+    }
+
+    public function test_authenticated_user_can_download_final_internship_summary_pdf(): void
+    {
+        $owner = User::factory()->create(['name' => 'Aaron Intern']);
+        $now = CarbonImmutable::parse('2026-12-26T01:00:00Z');
+
+        TimeLog::query()->create([
+            'user_id' => $owner->id,
+            'work_date' => '2026-12-26',
+            'clock_in_at' => $now,
+            'clock_out_at' => $now->addHours(9),
+            'break_minutes' => 60,
+            'duration_minutes' => 480,
+            'shift_type' => ShiftType::Regular,
+            'summary_note' => 'Delivered offline PWA reporting',
+            'client_updated_at' => $now,
+        ]);
+
+        Task::query()->create([
+            'user_id' => $owner->id,
+            'title' => 'Implement FinalSummaryPdfExporter strategy',
+            'description' => 'OOP PDF export',
+            'status' => TaskStatus::Done,
+            'priority' => TaskPriority::High,
+            'completed_at' => $now,
+            'client_updated_at' => $now,
+        ]);
+
+        Sanctum::actingAs($owner);
+
+        $response = $this->postJson('/api/v1/reports/summary.pdf', [
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-26',
+            'overview' => 'Completed full-stack developer internship deliverables.',
+            'resume_bullets' => [
+                'Built offline-first sync engine with Laravel 12 and Vue 3',
+                'Implemented printable PDF report strategies using DomPDF',
+            ],
+            'skills' => ['Laravel', 'Vue 3', 'TypeScript', 'PostgreSQL'],
+            'notable_learnings' => 'Strengthened testing discipline across PHPUnit and Playwright.',
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+    }
+
+    public function test_final_summary_report_rejects_inverted_date_range(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/reports/summary.pdf', [
+            'start_date' => '2026-12-26',
+            'end_date' => '2026-12-01',
         ])->assertUnprocessable();
     }
 }
