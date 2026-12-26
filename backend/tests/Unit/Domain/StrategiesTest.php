@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Domain;
 
 use App\Domain\Contracts\ReportExporterInterface;
+use App\Domain\Strategies\FinalSummaryPdfExporter;
 use App\Domain\Strategies\LastWriteWinsResolver;
 use App\Domain\Strategies\OvertimeAwareShiftCalculator;
 use App\Domain\Strategies\StandardShiftCalculator;
@@ -53,6 +54,12 @@ final class StrategiesTest extends TestCase
     public function test_weekly_report_pdf_exporter_implements_report_exporter_interface(): void
     {
         $exporter = new WeeklyReportPdfExporter;
+        $this->assertInstanceOf(ReportExporterInterface::class, $exporter);
+    }
+
+    public function test_final_summary_pdf_exporter_implements_report_exporter_interface(): void
+    {
+        $exporter = new FinalSummaryPdfExporter;
         $this->assertInstanceOf(ReportExporterInterface::class, $exporter);
     }
 }

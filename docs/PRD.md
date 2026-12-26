@@ -25,6 +25,7 @@
 | **DTR-03** | As an intern, I can track progress toward my required OJT hours. | Computes completed minutes, remaining minutes, completion percentage, and projected completion date via `InternshipGoal`. |
 | **DTR-04** | As an intern, I can export an official printable **PDF Daily Time Record**. | Generated free via `barryvdh/laravel-dompdf` filtered by date range in the user's configured timezone, including intern/company/supervisor signature lines. |
 | **RPT-01** | As an intern, I can auto-compile and export a printable **Weekly Accomplishment Report PDF** for any week. | Aggregates the selected week's shifts, daily standups, and notes into an editable summary, key accomplishments checklist, challenges/learnings, and next-week plan, rendered via `WeeklyReportPdfExporter` (`ReportExporterInterface`) to A4 PDF with intern & supervisor signature blocks (plus offline plain-text copy). |
+| **RPT-02** | As an intern, I can auto-compile an **Internship Summary & Resume Builder** with 1-click **Copy Resume Bullets** and a printable **Final Internship Report PDF**. | Aggregates cumulative hours, completed tasks, standups, and dev notes offline into an editable overview, resume highlight bullets, practiced skill tags, and learnings, exported via `FinalSummaryPdfExporter` (`ReportExporterInterface`) to A4 PDF with intern & supervisor signature lines. |
 
 ### Module 3: Daily Standup & Task Log
 | ID | User Story | Acceptance Criteria |

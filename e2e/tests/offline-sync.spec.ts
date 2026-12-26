@@ -110,5 +110,17 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
       page.getByRole('button', { name: /Download PDF/i }).click(),
     ])
     expect(weeklyDownload.suggestedFilename()).toMatch(/^keiro-weekly-report-.*\.pdf$/)
+
+    // 7. Verify Internship Summary & Resume Builder auto-compiles and downloads Final Summary PDF
+    await page.getByRole('link', { name: 'Internship Summary', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Internship Summary' })).toBeVisible()
+    await expect(page.getByText('08h 00m').first()).toBeVisible()
+    await expect(page.getByText('Fix Sanctum token bug').first()).toBeVisible()
+    await page.getByRole('button', { name: /Copy Resume Bullets/i }).click()
+    const [summaryDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Download Final PDF/i }).click(),
+    ])
+    expect(summaryDownload.suggestedFilename()).toMatch(/^keiro-internship-summary-.*\.pdf$/)
   })
 })

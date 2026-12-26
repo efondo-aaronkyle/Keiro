@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  Award,
   CheckSquare,
   Clock,
   Code2,
@@ -40,7 +41,7 @@ interface CommandItem {
   group: 'Navigation & Actions' | 'Saved Notes'
   label: string
   hint: string
-  icon: 'overview' | 'dtr' | 'tasks' | 'standups' | 'notes' | 'reports' | 'settings' | 'sync' | 'note-item'
+  icon: 'overview' | 'dtr' | 'tasks' | 'standups' | 'notes' | 'reports' | 'summary' | 'settings' | 'sync' | 'note-item'
   action: () => void
 }
 
@@ -92,6 +93,14 @@ const staticCommands: CommandItem[] = [
     hint: 'Accomplishment PDF builder',
     icon: 'reports',
     action: () => void router.push('/reports'),
+  },
+  {
+    id: 'summary',
+    group: 'Navigation & Actions',
+    label: 'Go to Internship Summary',
+    hint: 'Resume bullets & final PDF',
+    icon: 'summary',
+    action: () => void router.push('/summary'),
   },
   {
     id: 'settings',
@@ -229,6 +238,7 @@ watch(
                 <CheckSquare v-else-if="item.icon === 'standups'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Code2 v-else-if="item.icon === 'notes'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <FileText v-else-if="item.icon === 'reports'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Award v-else-if="item.icon === 'summary'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Settings v-else-if="item.icon === 'settings'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <FileText v-else-if="item.icon === 'note-item'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <RefreshCw v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
