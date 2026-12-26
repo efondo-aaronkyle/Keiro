@@ -321,3 +321,9 @@ sequenceDiagram
 ## 6. Offline Client Analytics & Activity Heatmap
 - **Zero Extra Tables:** Overview analytics (`frontend/src/lib/analytics.ts` and `frontend/src/lib/heatmap.ts`) aggregate purely from synced IndexedDB stores (`time_logs`, `standup_entries`, `tasks`) normalized into the user's configured IANA timezone.
 - **Activity Heatmap Pipeline:** `buildActivityHeatmap()` maps each day in a 12-week (`3M`), 26-week (`6M`), or 52-week (`1Y`) Sunday–Saturday window to an intensity level (`0–4`) based on net shift minutes (matching backend `WorkDuration` integer-minute math and `InternshipGoal` 8h daily target), standup completion, and completed tasks, computing active-day totals and current/best attendance streaks instantaneously offline.
+
+---
+
+## 7. Portable Offline Backup & Restore (`keiroBackupSchema` v1)
+- **Zero Extra Backend Endpoints Required:** Backup export reads all active IndexedDB tables (`internship_profiles`, `time_logs`, `tasks`, `standup_entries`, `dev_notes`) directly offline into a versioned `.json` envelope (`app: "keiro"`, `schema_version: 1`).
+- **Safe UUID Merge & Sync:** `parseAndValidateBackupJson()` strictly validates uploaded files via Zod, `computeBackupMergePlan()` previews new/updated/unchanged counts using deterministic `client_updated_at` Last-Write-Wins comparison, and `applyLocalBackupRestore()` merges via the standard repositories so restored records automatically enqueue onto `sync_queue` and propagate to PostgreSQL.
