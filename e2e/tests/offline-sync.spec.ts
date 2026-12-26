@@ -18,7 +18,13 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await page.getByRole('button', { name: 'Create Account' }).click()
 
     await expect(page.getByRole('heading', { name: /Welcome back, Offline Tester/i })).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible()
+    const syncedPill = page.getByRole('button', { name: /^Synced$/ })
+    await expect(syncedPill).toBeVisible()
+
+    // Inspect Sync Status popover while online
+    await syncedPill.click()
+    await expect(page.getByText('Everything is up to date')).toBeVisible()
+    await page.keyboard.press('Escape')
 
     // 2. Simulate Airplane Mode / Offline commute
     await context.setOffline(true)
@@ -68,8 +74,17 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await page.getByRole('button', { name: 'Save Note' }).click()
     await expect(page.getByRole('button', { name: /Docker PHPUnit Isolation Fix/i })).toBeVisible()
 
-    // Verify Offline queued badge shows all pending mutations (shift + tasks + standup + note)
-    await expect(page.getByRole('button', { name: /Offline · \d+ queued/i })).toBeVisible()
+    // Verify Offline queued badge opens the Sync Queue Inspector popover with live breakdown
+    const offlinePill = page.getByRole('button', { name: /Offline · \d+ queued/i })
+    await expect(offlinePill).toBeVisible()
+    await offlinePill.click()
+    const pendingBox = page.getByLabel('Pending offline changes')
+    await expect(pendingBox).toBeVisible()
+    await expect(pendingBox.getByText('Shifts')).toBeVisible()
+    await expect(pendingBox.getByText('Tasks')).toBeVisible()
+    await expect(pendingBox.getByText('Standups')).toBeVisible()
+    await expect(pendingBox.getByText('Notes')).toBeVisible()
+    await page.keyboard.press('Escape')
 
     // 3. Reconnect online and wait for automatic sync flush
     await context.setOffline(false)
