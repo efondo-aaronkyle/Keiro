@@ -327,3 +327,9 @@ sequenceDiagram
 ## 7. Portable Offline Backup & Restore (`keiroBackupSchema` v1)
 - **Zero Extra Backend Endpoints Required:** Backup export reads all active IndexedDB tables (`internship_profiles`, `time_logs`, `tasks`, `standup_entries`, `dev_notes`) directly offline into a versioned `.json` envelope (`app: "keiro"`, `schema_version: 1`).
 - **Safe UUID Merge & Sync:** `parseAndValidateBackupJson()` strictly validates uploaded files via Zod, `computeBackupMergePlan()` previews new/updated/unchanged counts using deterministic `client_updated_at` Last-Write-Wins comparison, and `applyLocalBackupRestore()` merges via the standard repositories so restored records automatically enqueue onto `sync_queue` and propagate to PostgreSQL.
+
+---
+
+## 8. Note Starter Templates & Actionable Command Palette
+- **Declarative Template Registry (`frontend/src/lib/note-templates.ts`):** Defines typed Markdown starter templates (`bug-fix`, `mentor-meeting`, `pr-checklist`, `how-to-guide`, `code-snippet`) reused across the Notes empty-editor quick-start strip and toolbar popover.
+- **Actionable `Ctrl+K` Command Palette (`frontend/src/components/shared/CommandPalette.vue`):** Groups commands into **Quick Actions** (*Clock In/Out*, *New Task*, *New Standup*, *New Note*, *Toggle Theme*, *Download Backup*, *Sync Now*), **Navigate**, and live offline IndexedDB search across **Saved Notes** and **Tasks**, using clean query-param triggers (`?action=new`) for zero brittle global event buses.

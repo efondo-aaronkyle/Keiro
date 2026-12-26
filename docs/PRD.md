@@ -37,9 +37,9 @@
 ### Module 4: Dev TIL & Bug Journal (Knowledge Base)
 | ID | User Story | Acceptance Criteria |
 | :--- | :--- | :--- |
-| **JRN-01** | As a developer intern, I can create, edit, archive, and search bug postmortems and TIL notes offline. | Supports Markdown content with structured templates (*Symptom -> Root Cause -> Fix*), category enum (`bug`, `til`, `snippet`, `architecture`), and instant offline search over title, body, and tags. |
+| **JRN-01** | As a developer intern, I can create, edit, archive, and search bug postmortems and TIL notes offline. | Supports Markdown content with 1-click starter templates (*Bug Fix Log*, *Mentor Meeting Notes*, *PR Checklist*, *How-To Guide*, *Code Snippet*), category enum (`bug`, `til`, `snippet`, `architecture`), and instant offline search over title, body, and tags. |
 | **JRN-02** | As a developer, I can view syntax-highlighted code snippets safely. | Code blocks rendered via **Shiki**; Markdown HTML strictly sanitized via **DOMPurify** before rendering (zero XSS). |
-| **JRN-03** | As a user on laptop/desktop, I can jump to any note, standup, or clock-in action via keyboard. | `Cmd/Ctrl + K` command palette searches IndexedDB instantaneously with keyboard navigation. |
+| **JRN-03** | As a user on laptop/desktop, I can jump to any note, task, page, or quick action via keyboard. | `Cmd/Ctrl + K` grouped command palette searches IndexedDB notes and tasks instantaneously and executes quick actions (*Clock In / Out*, *New Task*, *New Standup*, *New Note*, *Toggle Theme*, *Download Backup*, *Sync Now*). |
 
 ### Module 5: Offline-First Sync Engine
 | ID | User Story | Acceptance Criteria |
