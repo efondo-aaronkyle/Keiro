@@ -23,6 +23,21 @@ test.describe('Authentication & Command Palette', () => {
 
     await expect(page.getByRole('heading', { name: /Welcome back, Playwright Intern/i })).toBeVisible()
 
+    // Open Command Palette via keyboard shortcut and run Quick Action (New Task)
+    await page.keyboard.press('Control+k')
+    await expect(page.getByRole('dialog', { name: 'Quick command palette' })).toBeVisible()
+    await page.getByRole('button', { name: /New Task/i }).click()
+    await expect(page.getByRole('dialog', { name: 'New Task' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // Open Command Palette to start a New Note and apply a starter template
+    await page.keyboard.press('Control+k')
+    await expect(page.getByRole('dialog', { name: 'Quick command palette' })).toBeVisible()
+    await page.getByRole('button', { name: /New Note/i }).click()
+    await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible()
+    await page.getByRole('button', { name: 'Meeting Notes', exact: true }).click()
+    await expect(page.getByPlaceholder(/Write in Markdown/i)).toHaveValue(/## Topics Discussed/)
+
     // Open Command Palette via keyboard shortcut and jump to Settings
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('dialog', { name: 'Quick command palette' })).toBeVisible()
