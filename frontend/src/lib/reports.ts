@@ -97,6 +97,52 @@ export async function downloadWeeklyReportPdf(payload: WeeklyReportPdfPayload): 
   return true
 }
 
+export interface FinalSummaryPdfPayload {
+  start_date: string
+  end_date: string
+  overview: string
+  resume_bullets: string[]
+  skills: string[]
+  notable_learnings: string
+}
+
+export async function downloadFinalSummaryPdf(payload: FinalSummaryPdfPayload): Promise<boolean> {
+  const token = getStoredToken()
+  if (!token || !navigator.onLine) {
+    return false
+  }
+
+  const response = await fetch(`${API_BASE_URL}/reports/summary.pdf`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/pdf',
+    },
+    body: JSON.stringify(payload),
+  })
+
+  if (!response.ok) {
+    return false
+  }
+
+  const blob = await response.blob()
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const match = disposition.match(/filename="?([^"]+)"?/)
+  const filename = match?.[1] ?? `keiro-internship-summary-${payload.end_date}.pdf`
+
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+
+  return true
+}
+
 export function formatStandupForClipboard(entry: LocalStandupEntry): string {
   const parsed = new Date(`${entry.entry_date}T12:00:00`)
   const dateLabel = Number.isNaN(parsed.getTime())
