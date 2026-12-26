@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  Award,
   CheckSquare,
   Clock,
   Code2,
@@ -70,6 +71,7 @@ const workspaceNavItems = [
   { to: '/standups', label: 'Standups', shortLabel: 'Standup', icon: CheckSquare },
   { to: '/notes', label: 'Notes', shortLabel: 'Notes', icon: Code2 },
   { to: '/reports', label: 'Weekly Report', shortLabel: 'Report', icon: FileText },
+  { to: '/summary', label: 'Internship Summary', shortLabel: 'Summary', icon: Award },
 ]
 
 const mobileTabItems = [
@@ -396,7 +398,7 @@ onUnmounted(() => {
       </header>
 
       <!-- Body Area: DotGridBackdrop strictly scoped to the body canvas only -->
-      <div class="relative flex flex-1 flex-col overflow-hidden md:rounded-b-xl">
+      <div class="relative flex flex-1 flex-col overflow-x-clip md:rounded-b-xl">
         <DotGridBackdrop scoped />
         <div class="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-8 sm:px-6">
           <RouterView v-slot="{ Component, route: currentRoute }">
