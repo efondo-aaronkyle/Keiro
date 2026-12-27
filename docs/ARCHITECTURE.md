@@ -50,6 +50,7 @@ erDiagram
         int default_break_minutes "CHECK >= 0 (e.g. 60)"
         varchar timezone "Default Asia/Manila"
         date start_date
+        jsonb excluded_dates "Holidays, school days & excused leaves"
         timestamptz client_updated_at
         timestamptz created_at
         timestamptz updated_at
@@ -204,6 +205,14 @@ classDiagram
         -Carbon clockOut
         -int breakMinutes
         +netDuration() WorkDuration
+    }
+
+    class InternshipGoal {
+        <<ValueObject>>
+        -WorkDuration completed
+        -WorkDuration required
+        +estimatedWorkdaysRemaining(int dailyMinutes) int
+        +projectedFinishDate(Carbon from, int dailyMinutes, list excludedDates) Carbon
     }
 
     class ReportExporterInterface {
