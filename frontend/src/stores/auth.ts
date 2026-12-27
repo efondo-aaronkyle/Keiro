@@ -8,6 +8,7 @@ import {
   type ApiErrorPayload,
   type UserDto,
 } from '@/lib/api-client'
+import { clearActiveBreakState } from '@/lib/shift-break'
 
 const USER_CACHE_KEY = 'keiro.auth.user'
 
@@ -111,6 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     setStoredToken(null)
     localStorage.removeItem(USER_CACHE_KEY)
+    clearActiveBreakState()
     await keiroDb.clearAllLocalData()
   }
 
