@@ -12,6 +12,7 @@ export const useSyncStore = defineStore('sync', () => {
   const lastError = ref<string | null>(null)
   const storagePersisted = ref<boolean | null>(null)
   let listenersAttached = false
+  let resyncQueued = false
 
   async function refreshPendingCount(): Promise<void> {
     pendingCount.value = await keiroDb.sync_queue.count()
@@ -48,7 +49,12 @@ export const useSyncStore = defineStore('sync', () => {
   async function syncNow(): Promise<void> {
     await refreshPendingCount()
 
-    if (!isOnline.value || isSyncing.value) {
+    if (!isOnline.value) {
+      return
+    }
+
+    if (isSyncing.value) {
+      resyncQueued = true
       return
     }
 
@@ -66,6 +72,13 @@ export const useSyncStore = defineStore('sync', () => {
     } finally {
       isSyncing.value = false
       await refreshPendingCount()
+    }
+
+    if (resyncQueued && isOnline.value && lastError.value === null) {
+      resyncQueued = false
+      await syncNow()
+    } else {
+      resyncQueued = false
     }
   }
 

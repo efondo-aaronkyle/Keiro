@@ -1,5 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie'
 
+export type ExcludedDayType = 'holiday' | 'school' | 'leave'
+
+export interface ExcludedDayEntry {
+  date: string
+  type: ExcludedDayType
+  label: string
+}
+
 export interface LocalInternshipProfile {
   id: string
   company_name: string
@@ -9,6 +17,7 @@ export interface LocalInternshipProfile {
   default_break_minutes: number
   timezone: string
   start_date: string | null
+  excluded_dates?: ExcludedDayEntry[]
   client_updated_at: string
 }
 

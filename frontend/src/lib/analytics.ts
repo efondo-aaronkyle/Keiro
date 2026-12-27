@@ -1,4 +1,4 @@
-import type { LocalStandupEntry, LocalTimeLog } from '@/db/keiro-db'
+import type { ExcludedDayEntry, LocalStandupEntry, LocalTimeLog } from '@/db/keiro-db'
 
 export interface DailyVelocityPoint {
   date: string
@@ -23,28 +23,42 @@ function getWeekdayLabel(isoDate: string): string {
 export function calculateStandupStreak(
   entries: LocalStandupEntry[],
   todayDate: string,
+  excludedDates: ExcludedDayEntry[] = [],
 ): number {
   const loggedDates = new Set<string>(
     entries
       .filter((entry) => entry.deleted_at === null)
       .map((entry) => entry.entry_date),
   )
+  const excludedSet = new Set<string>(excludedDates.map((item) => item.date))
 
-  const yesterdayDate = shiftIsoDate(todayDate, -1)
-  let cursor = loggedDates.has(todayDate)
-    ? todayDate
-    : loggedDates.has(yesterdayDate)
-      ? yesterdayDate
-      : null
-
-  if (!cursor) {
-    return 0
+  // Walk backwards past any excluded days (or today if not logged yet) to find the streak anchor
+  let cursor = todayDate
+  if (!loggedDates.has(cursor)) {
+    cursor = shiftIsoDate(cursor, -1)
+    let bridgeGuard = 0
+    while (!loggedDates.has(cursor) && excludedSet.has(cursor) && bridgeGuard < 366) {
+      cursor = shiftIsoDate(cursor, -1)
+      bridgeGuard += 1
+    }
+    if (!loggedDates.has(cursor)) {
+      return 0
+    }
   }
 
   let streak = 0
-  while (loggedDates.has(cursor)) {
-    streak += 1
-    cursor = shiftIsoDate(cursor, -1)
+  let guard = 0
+  while (guard < 3650) {
+    guard += 1
+    if (loggedDates.has(cursor)) {
+      streak += 1
+      cursor = shiftIsoDate(cursor, -1)
+    } else if (excludedSet.has(cursor)) {
+      // Marked Holiday / School Day / Excused Leave preserves streak without inflating it
+      cursor = shiftIsoDate(cursor, -1)
+    } else {
+      break
+    }
   }
 
   return streak

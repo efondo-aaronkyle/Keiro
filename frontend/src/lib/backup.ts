@@ -16,6 +16,12 @@ import {
 
 const uuidLikeSchema = z.string().trim().min(8).max(64)
 
+const backupExcludedDaySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  type: z.enum(['holiday', 'school', 'leave']),
+  label: z.string().max(80),
+})
+
 const backupProfileSchema = z.object({
   id: uuidLikeSchema,
   company_name: z.string().max(200),
@@ -25,6 +31,7 @@ const backupProfileSchema = z.object({
   default_break_minutes: z.number().int().min(0).max(480),
   timezone: z.string().min(1).max(100),
   start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  excluded_dates: z.array(backupExcludedDaySchema).max(366).optional().default([]),
   client_updated_at: z.string().min(10),
 })
 
@@ -299,7 +306,7 @@ export async function buildLocalBackupSnapshot(
     exported_at: new Date().toISOString(),
     account_hint: accountHint,
     data: {
-      profile,
+      profile: profile ? { ...profile, excluded_dates: profile.excluded_dates ?? [] } : null,
       time_logs: timeLogs,
       tasks,
       standup_entries: standups,

@@ -1,5 +1,6 @@
 import {
   keiroDb,
+  type ExcludedDayEntry,
   type LocalDevNote,
   type LocalInternshipProfile,
   type LocalStandupEntry,
@@ -7,6 +8,7 @@ import {
   type LocalTimeLog,
 } from '@/db/keiro-db'
 import { enqueueOfflineMutation } from '@/db/sync-client'
+import { normalizeExcludedDays } from '@/lib/schedule'
 
 export const timeLogRepo = {
   async listActive(): Promise<LocalTimeLog[]> {
@@ -187,8 +189,10 @@ export const profileRepo = {
   },
 
   async save(profile: LocalInternshipProfile): Promise<LocalInternshipProfile> {
+    const normalizedExcluded = normalizeExcludedDays(profile.excluded_dates ?? [])
     const updated: LocalInternshipProfile = {
       ...profile,
+      excluded_dates: normalizedExcluded,
       client_updated_at: new Date().toISOString(),
     }
 
@@ -205,11 +209,36 @@ export const profileRepo = {
         default_break_minutes: updated.default_break_minutes,
         timezone: updated.timezone,
         start_date: updated.start_date,
+        excluded_dates: normalizedExcluded,
       },
       client_updated_at: updated.client_updated_at,
     })
 
     return updated
+  },
+
+  async saveExcludedDates(
+    excludedDates: ExcludedDayEntry[],
+    fallbackProfile?: Partial<LocalInternshipProfile> | null,
+  ): Promise<LocalInternshipProfile> {
+    const existing = await this.getCurrent()
+    const base: LocalInternshipProfile = existing ?? {
+      id: fallbackProfile?.id ?? crypto.randomUUID(),
+      company_name: fallbackProfile?.company_name ?? '',
+      supervisor_name: fallbackProfile?.supervisor_name ?? '',
+      role_title: fallbackProfile?.role_title ?? 'Software Developer Intern',
+      required_minutes: fallbackProfile?.required_minutes ?? 30000,
+      default_break_minutes: fallbackProfile?.default_break_minutes ?? 60,
+      timezone: fallbackProfile?.timezone ?? 'Asia/Manila',
+      start_date: fallbackProfile?.start_date ?? null,
+      excluded_dates: [],
+      client_updated_at: new Date().toISOString(),
+    }
+
+    return this.save({
+      ...base,
+      excluded_dates: excludedDates,
+    })
   },
 }
 
