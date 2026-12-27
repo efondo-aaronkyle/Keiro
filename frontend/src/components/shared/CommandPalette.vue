@@ -4,6 +4,7 @@ import {
   CheckSquare,
   Clock,
   Code2,
+  Coffee,
   CornerDownLeft,
   Download,
   FilePlus2,
@@ -11,6 +12,7 @@ import {
   LayoutGrid,
   ListTodo,
   MessageSquarePlus,
+  MessageSquareShare,
   Monitor,
   Moon,
   Play,
@@ -33,9 +35,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import type { LocalDevNote, LocalTask } from '@/db/keiro-db'
-import { devNoteRepo, taskRepo } from '@/db/repositories'
+import type { LocalDevNote, LocalStandupEntry, LocalTask } from '@/db/keiro-db'
+import { devNoteRepo, standupRepo, taskRepo } from '@/db/repositories'
 import { buildLocalBackupSnapshot, downloadBackupFile } from '@/lib/backup'
+import {
+  formatStandupForChat,
+  formatStandupShortDate,
+  getStandupFormatLabel,
+  preferredStandupFormat,
+} from '@/lib/standup-formatter'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
 import { useThemeStore, type ThemePreference } from '@/stores/theme'
@@ -56,12 +64,15 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const listContainerRef = ref<HTMLElement | null>(null)
 const notes = ref<LocalDevNote[]>([])
 const tasks = ref<LocalTask[]>([])
+const latestStandup = ref<LocalStandupEntry | null>(null)
 
 type CommandGroupName = 'Quick Actions' | 'Navigate' | 'Saved Notes' | 'Tasks'
 type CommandIconName =
   | 'clock-action'
+  | 'break-action'
   | 'new-task'
   | 'new-standup'
+  | 'copy-standup'
   | 'new-note'
   | 'theme'
   | 'backup'
@@ -116,8 +127,58 @@ async function runQuickClockAction(): Promise<void> {
     authStore.user?.internship_profile?.default_break_minutes ?? 60,
   )
   toast.success('Clocked in.')
-  await router.push('/dtr')
+  await router.push('/')
 }
+
+function runQuickBreakToggle(): void {
+  if (!timerStore.isClockedIn) return
+  if (timerStore.isOnBreak) {
+    timerStore.resumeWork()
+    toast.success('Back to work. Break time saved to this shift.')
+  } else {
+    timerStore.startBreak()
+    toast.success('Break started. Work timer paused.')
+  }
+}
+
+async function runCopyTodayStandup(): Promise<void> {
+  const todayStr = getWorkDateInTimezone(new Date(), timezone.value)
+  const list = await standupRepo.listActive()
+  const entry = list.find((item) => item.entry_date === todayStr) ?? list[0] ?? null
+
+  if (!entry) {
+    toast.info('No standup saved yet — opening New Standup.')
+    await router.push({ path: '/standups', query: { action: 'new' } })
+    return
+  }
+
+  const fmt = preferredStandupFormat.value
+  await navigator.clipboard.writeText(formatStandupForChat(entry, fmt))
+  const label = getStandupFormatLabel(fmt)
+  toast.success(
+    entry.entry_date === todayStr
+      ? `Copied today's standup for ${label}.`
+      : `Copied ${formatStandupShortDate(entry.entry_date)} standup for ${label}.`,
+    { id: 'palette-standup-copy' },
+  )
+}
+
+const todayDateStr = computed<string>(() => getWorkDateInTimezone(new Date(), timezone.value))
+
+const copyStandupLabel = computed<string>(() => {
+  if (!latestStandup.value || latestStandup.value.entry_date === todayDateStr.value) {
+    return "Copy Today's Standup"
+  }
+  return 'Copy Latest Standup'
+})
+
+const copyStandupHint = computed<string>(() => {
+  const appLabel = getStandupFormatLabel(preferredStandupFormat.value)
+  if (latestStandup.value && latestStandup.value.entry_date !== todayDateStr.value) {
+    return `${formatStandupShortDate(latestStandup.value.entry_date, false)} · ${appLabel}`
+  }
+  return `Ready for ${appLabel}`
+})
 
 async function runQuickBackupDownload(): Promise<void> {
   const accountHint = authStore.user
@@ -129,73 +190,103 @@ async function runQuickBackupDownload(): Promise<void> {
   toast.success('Backup downloaded to your device.', { id: 'palette-backup' })
 }
 
-const quickActionCommands = computed<CommandItem[]>(() => [
-  {
-    id: 'action-clock',
-    group: 'Quick Actions',
-    label: timerStore.isClockedIn
-      ? `Active Shift · ${timerStore.formattedElapsed}`
-      : 'Clock In Now',
-    hint: timerStore.isClockedIn ? 'Open Daily Time Record' : 'Start shift timer',
-    keywords: 'clock in clock out timer shift dtr start work',
-    icon: 'clock-action',
-    action: () => void runQuickClockAction(),
-  },
-  {
-    id: 'action-new-task',
-    group: 'Quick Actions',
-    label: 'New Task',
-    hint: 'Add a task to your board',
-    keywords: 'create task ticket todo kanban',
-    icon: 'new-task',
-    action: () => void router.push({ path: '/tasks', query: { action: 'new' } }),
-  },
-  {
-    id: 'action-new-standup',
-    group: 'Quick Actions',
-    label: 'New Standup',
-    hint: "Log today's check-in",
-    keywords: 'create standup daily update yesterday today',
-    icon: 'new-standup',
-    action: () => void router.push({ path: '/standups', query: { action: 'new' } }),
-  },
-  {
-    id: 'action-new-note',
-    group: 'Quick Actions',
-    label: 'New Note',
-    hint: 'Write a note or pick a template',
-    keywords: 'create note bug fix meeting pr template markdown',
-    icon: 'new-note',
-    action: () => void router.push({ path: '/notes', query: { action: 'new' } }),
-  },
-  {
-    id: 'action-theme',
-    group: 'Quick Actions',
-    label: 'Toggle Theme',
-    hint: `Currently ${themeLabel.value}`,
-    keywords: 'dark light system mode appearance color',
-    icon: 'theme',
-    action: cycleThemeWithToast,
-  },
-  {
-    id: 'action-backup',
-    group: 'Quick Actions',
-    label: 'Download Backup',
-    hint: 'Save a copy to your device',
-    keywords: 'export backup json restore save data',
-    icon: 'backup',
-    action: () => void runQuickBackupDownload(),
-  },
-  {
-    id: 'action-sync',
-    group: 'Quick Actions',
-    label: 'Sync Data Now',
-    hint: 'Update across all devices',
-    keywords: 'refresh upload pull push sync',
-    icon: 'sync',
-    action: () => void syncStore.syncNow(),
-  },
-])
+const quickActionCommands = computed<CommandItem[]>(() => {
+  const actions: CommandItem[] = [
+    {
+      id: 'action-clock',
+      group: 'Quick Actions',
+      label: timerStore.isClockedIn
+        ? timerStore.isOnBreak
+          ? `On Break · ${timerStore.formattedCurrentBreak}`
+          : `Active Shift · ${timerStore.formattedElapsed}`
+        : 'Clock In Now',
+      hint: timerStore.isClockedIn ? 'Open Daily Time Record' : 'Start shift timer',
+      keywords: 'clock in clock out timer shift dtr start work',
+      icon: 'clock-action',
+      action: () => void runQuickClockAction(),
+    },
+  ]
+
+  if (timerStore.isClockedIn) {
+    actions.push({
+      id: 'action-break-toggle',
+      group: 'Quick Actions',
+      label: timerStore.isOnBreak ? 'Resume Work' : 'Take Break',
+      hint: timerStore.isOnBreak ? 'End break & resume timer' : 'Pause work timer for break',
+      keywords: 'break pause lunch resume shift rest',
+      icon: 'break-action',
+      action: runQuickBreakToggle,
+    })
+  }
+
+  actions.push(
+    {
+      id: 'action-new-task',
+      group: 'Quick Actions',
+      label: 'New Task',
+      hint: 'Add a task to your board',
+      keywords: 'create task ticket todo kanban',
+      icon: 'new-task',
+      action: () => void router.push({ path: '/tasks', query: { action: 'new' } }),
+    },
+    {
+      id: 'action-new-standup',
+      group: 'Quick Actions',
+      label: 'New Standup',
+      hint: "Log today's check-in",
+      keywords: 'create standup daily update yesterday today',
+      icon: 'new-standup',
+      action: () => void router.push({ path: '/standups', query: { action: 'new' } }),
+    },
+    {
+      id: 'action-copy-standup',
+      group: 'Quick Actions',
+      label: copyStandupLabel.value,
+      hint: copyStandupHint.value,
+      keywords: 'copy share standup slack discord teams chat clipboard',
+      icon: 'copy-standup',
+      action: () => void runCopyTodayStandup(),
+    },
+    {
+      id: 'action-new-note',
+      group: 'Quick Actions',
+      label: 'New Note',
+      hint: 'Write a note or pick a template',
+      keywords: 'create note bug fix meeting pr template markdown',
+      icon: 'new-note',
+      action: () => void router.push({ path: '/notes', query: { action: 'new' } }),
+    },
+    {
+      id: 'action-theme',
+      group: 'Quick Actions',
+      label: 'Toggle Theme',
+      hint: `Currently ${themeLabel.value}`,
+      keywords: 'dark light system mode appearance color',
+      icon: 'theme',
+      action: cycleThemeWithToast,
+    },
+    {
+      id: 'action-backup',
+      group: 'Quick Actions',
+      label: 'Download Backup',
+      hint: 'Save a copy to your device',
+      keywords: 'export backup json restore save data',
+      icon: 'backup',
+      action: () => void runQuickBackupDownload(),
+    },
+    {
+      id: 'action-sync',
+      group: 'Quick Actions',
+      label: 'Sync Data Now',
+      hint: 'Update across all devices',
+      keywords: 'refresh upload pull push sync',
+      icon: 'sync',
+      action: () => void syncStore.syncNow(),
+    },
+  )
+
+  return actions
+})
 
 const navigationCommands: CommandItem[] = [
   {
@@ -382,12 +473,17 @@ watch(
     if (isOpen) {
       query.value = ''
       activeIndex.value = 0
-      const [loadedNotes, loadedTasks] = await Promise.all([
+      const [loadedNotes, loadedTasks, loadedStandups] = await Promise.all([
         devNoteRepo.listActive(),
         taskRepo.listActive(),
+        standupRepo.listActive(),
       ])
       notes.value = loadedNotes
       tasks.value = loadedTasks
+      latestStandup.value =
+        loadedStandups.find((s) => s.entry_date === todayDateStr.value) ??
+        loadedStandups[0] ??
+        null
       await nextTick()
       inputRef.value?.focus()
     }
@@ -456,12 +552,20 @@ watch(
                         v-if="timerStore.isClockedIn"
                         class="flex h-4 w-4 shrink-0 items-center justify-center"
                       >
-                        <span class="size-2 rounded-full bg-status-synced animate-pulse" />
+                        <span
+                          class="size-2 rounded-full animate-pulse"
+                          :class="timerStore.isOnBreak ? 'bg-status-pending' : 'bg-status-synced'"
+                        />
                       </span>
                       <Play v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
                     </template>
+                    <template v-else-if="item.icon === 'break-action'">
+                      <Play v-if="timerStore.isOnBreak" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <Coffee v-else class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </template>
                     <PlusSquare v-else-if="item.icon === 'new-task'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                     <MessageSquarePlus v-else-if="item.icon === 'new-standup'" class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <MessageSquareShare v-else-if="item.icon === 'copy-standup'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                     <FilePlus2 v-else-if="item.icon === 'new-note'" class="h-4 w-4 shrink-0 text-muted-foreground" />
                     <template v-else-if="item.icon === 'theme'">
                       <Sun v-if="themeStore.preference === 'light'" class="h-4 w-4 shrink-0 text-muted-foreground" />
