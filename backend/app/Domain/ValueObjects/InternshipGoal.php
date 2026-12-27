@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\ValueObjects;
 
+use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 final readonly class InternshipGoal
@@ -43,5 +44,44 @@ final readonly class InternshipGoal
         }
 
         return (int) ceil($remainingMinutes / $dailyTargetMinutes);
+    }
+
+    /**
+     * Projects the calendar finish date by advancing workdays (Mon–Fri) from `$fromDate`
+     * while skipping any marked holidays, school days, or excused leaves (`YYYY-MM-DD`).
+     *
+     * @param  list<string>  $excludedDates
+     */
+    public function projectedFinishDate(
+        CarbonImmutable $fromDate,
+        int $dailyTargetMinutes = 480,
+        array $excludedDates = [],
+    ): ?CarbonImmutable {
+        $workdaysNeeded = $this->estimatedWorkdaysRemaining($dailyTargetMinutes);
+        if ($workdaysNeeded === 0) {
+            return null;
+        }
+
+        $excludedLookup = array_fill_keys($excludedDates, true);
+        $cursor = $fromDate;
+        $counted = 0;
+        $safetyGuard = 0;
+
+        while ($counted < $workdaysNeeded && $safetyGuard < 3650) {
+            $safetyGuard++;
+            $iso = $cursor->toDateString();
+            $isWeekend = $cursor->isWeekend();
+
+            if (! $isWeekend && ! isset($excludedLookup[$iso])) {
+                $counted++;
+                if ($counted >= $workdaysNeeded) {
+                    return $cursor;
+                }
+            }
+
+            $cursor = $cursor->addDay();
+        }
+
+        return $cursor;
     }
 }

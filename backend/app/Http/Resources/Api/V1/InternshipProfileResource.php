@@ -27,6 +27,7 @@ final class InternshipProfileResource extends JsonResource
             'default_break_minutes' => $this->default_break_minutes,
             'timezone' => $this->timezone,
             'start_date' => $this->start_date?->toDateString(),
+            'excluded_dates' => $this->excluded_dates ?? [],
             'client_updated_at' => $this->client_updated_at->toIso8601String(),
         ];
     }

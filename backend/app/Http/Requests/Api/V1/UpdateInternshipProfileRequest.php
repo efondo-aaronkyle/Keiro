@@ -26,6 +26,10 @@ final class UpdateInternshipProfileRequest extends FormRequest
             'default_break_minutes' => ['sometimes', 'integer', 'min:0', 'max:480'],
             'timezone' => ['sometimes', 'string', 'timezone:all'],
             'start_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'excluded_dates' => ['sometimes', 'array', 'max:366'],
+            'excluded_dates.*.date' => ['required', 'date_format:Y-m-d'],
+            'excluded_dates.*.type' => ['required', 'string', 'in:holiday,school,leave'],
+            'excluded_dates.*.label' => ['present', 'nullable', 'string', 'max:80'],
         ];
     }
 }

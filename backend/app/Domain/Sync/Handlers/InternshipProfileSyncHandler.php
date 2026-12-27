@@ -10,6 +10,7 @@ use App\Domain\DTOs\SyncMutationData;
 use App\Domain\DTOs\SyncMutationOutcome;
 use App\Domain\Enums\SyncEntityType;
 use App\Domain\Enums\SyncOperation;
+use App\Domain\Services\InternshipProfileService;
 use App\Models\InternshipProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -60,6 +61,9 @@ final readonly class InternshipProfileSyncHandler implements SyncEntityHandlerIn
             'start_date' => isset($payload['start_date'])
                 ? (string) $payload['start_date']
                 : $record->start_date?->toDateString(),
+            'excluded_dates' => isset($payload['excluded_dates']) && is_array($payload['excluded_dates'])
+                ? InternshipProfileService::normalizeExcludedDates($payload['excluded_dates'])
+                : ($record->excluded_dates ?? []),
             'client_updated_at' => $mutation->clientUpdatedAt,
         ]);
         $record->user_id = $user->id;
@@ -87,6 +91,7 @@ final readonly class InternshipProfileSyncHandler implements SyncEntityHandlerIn
                 'default_break_minutes' => $profile->default_break_minutes,
                 'timezone' => $profile->timezone,
                 'start_date' => $profile->start_date?->toDateString(),
+                'excluded_dates' => $profile->excluded_dates ?? [],
                 'client_updated_at' => $profile->client_updated_at->toIso8601String(),
             ])
             ->values()
