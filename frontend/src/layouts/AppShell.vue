@@ -40,7 +40,6 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import {
@@ -195,8 +194,6 @@ onUnmounted(() => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarSeparator class="mx-2 my-1" />
-
         <!-- Primary Workspace Group -->
         <SidebarGroup>
           <SidebarGroupLabel class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -259,8 +256,6 @@ onUnmounted(() => {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-
-      <SidebarSeparator class="mx-2" />
 
       <!-- Footer: Theme Switcher + Sound Toggle + User Profile + Logout (all centered when collapsed) -->
       <SidebarFooter class="gap-3 pb-3 group-data-[collapsible=icon]:items-center">
