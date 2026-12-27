@@ -6,6 +6,7 @@ import BlurFade from '@/components/motion/BlurFade.vue'
 import SpotlightCard from '@/components/motion/SpotlightCard.vue'
 import BackupRestoreCard from '@/components/shared/BackupRestoreCard.vue'
 import DatePicker from '@/components/shared/DatePicker.vue'
+import HolidaysCard from '@/components/shared/HolidaysCard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,10 +27,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { ExcludedDayEntry } from '@/db/keiro-db'
 import { profileRepo } from '@/db/repositories'
 import { profileApi } from '@/lib/api-client'
+import { normalizeExcludedDays } from '@/lib/schedule'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
+import { getWorkDateInTimezone } from '@/stores/timer'
 
 const authStore = useAuthStore()
 const syncStore = useSyncStore()
@@ -43,7 +47,10 @@ const requiredHours = ref<number>(500)
 const defaultBreakMinutes = ref<number>(60)
 const timezone = ref<string>('Asia/Manila')
 const startDate = ref<string>('')
+const excludedDates = ref<ExcludedDayEntry[]>([])
 const saving = ref<boolean>(false)
+
+const todayDate = computed<string>(() => getWorkDateInTimezone(new Date(), timezone.value))
 
 interface SettingsSnapshot {
   companyName: string
@@ -149,8 +156,28 @@ async function loadProfile(showSkeleton = false): Promise<void> {
   defaultBreakMinutes.value = source.default_break_minutes
   timezone.value = source.timezone || 'Asia/Manila'
   startDate.value = source.start_date ?? ''
+  excludedDates.value = normalizeExcludedDays(source.excluded_dates ?? [])
   captureSnapshot()
   loading.value = false
+}
+
+async function handleExcludedDatesSave(nextList: ExcludedDayEntry[]): Promise<void> {
+  const saved = await profileRepo.saveExcludedDates(nextList, {
+    id: profileId.value,
+    company_name: companyName.value.trim(),
+    supervisor_name: supervisorName.value.trim(),
+    role_title: roleTitle.value.trim() || 'Software Developer Intern',
+    required_minutes: Math.max(60, Math.round(requiredHours.value * 60)),
+    default_break_minutes: Math.max(0, Number(defaultBreakMinutes.value) || 0),
+    timezone: timezone.value,
+    start_date: startDate.value || null,
+  })
+  excludedDates.value = saved.excluded_dates ?? []
+  if (syncStore.isOnline) {
+    await profileApi.update({ excluded_dates: excludedDates.value })
+    await authStore.hydrateSession()
+    void syncStore.syncNow()
+  }
 }
 
 async function handleSave(): Promise<void> {
@@ -166,6 +193,7 @@ async function handleSave(): Promise<void> {
     default_break_minutes: Math.max(0, Number(defaultBreakMinutes.value) || 0),
     timezone: timezone.value,
     start_date: startDate.value || null,
+    excluded_dates: excludedDates.value,
     client_updated_at: new Date().toISOString(),
   })
 
@@ -178,6 +206,7 @@ async function handleSave(): Promise<void> {
       default_break_minutes: saved.default_break_minutes,
       timezone: saved.timezone,
       start_date: saved.start_date,
+      excluded_dates: saved.excluded_dates ?? [],
     })
     await authStore.hydrateSession()
     void syncStore.syncNow()
@@ -445,7 +474,14 @@ onMounted(() => {
           </div>
         </section>
 
-        <!-- Card 3: Portable Offline Backup & Restore (.json) -->
+        <!-- Card 3: Holidays & Excused Days -->
+        <HolidaysCard
+          :model-value="excludedDates"
+          :today-date="todayDate"
+          @save="handleExcludedDatesSave"
+        />
+
+        <!-- Card 4: Portable Offline Backup & Restore (.json) -->
         <BackupRestoreCard @restored="loadProfile(false)" />
       </div>
 

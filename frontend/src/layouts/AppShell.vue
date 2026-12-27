@@ -40,7 +40,6 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import {
@@ -195,8 +194,6 @@ onUnmounted(() => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarSeparator class="mx-2 my-1" />
-
         <!-- Primary Workspace Group -->
         <SidebarGroup>
           <SidebarGroupLabel class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -220,8 +217,9 @@ onUnmounted(() => {
                     <span class="truncate group-data-[collapsible=icon]:hidden">{{ item.label }}</span>
                     <span
                       v-if="item.to === '/dtr' && timerStore.isClockedIn"
-                      class="ml-auto size-2 shrink-0 rounded-full bg-status-synced animate-pulse group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:size-1.5"
-                      aria-label="Shift active"
+                      class="ml-auto size-2 shrink-0 rounded-full animate-pulse group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:size-1.5"
+                      :class="timerStore.isOnBreak ? 'bg-status-pending' : 'bg-status-synced'"
+                      :aria-label="timerStore.isOnBreak ? 'On break' : 'Shift active'"
                     />
                   </RouterLink>
                 </SidebarMenuButton>
@@ -258,8 +256,6 @@ onUnmounted(() => {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-
-      <SidebarSeparator class="mx-2" />
 
       <!-- Footer: Theme Switcher + Sound Toggle + User Profile + Logout (all centered when collapsed) -->
       <SidebarFooter class="gap-3 pb-3 group-data-[collapsible=icon]:items-center">
@@ -385,10 +381,20 @@ onUnmounted(() => {
           <RouterLink
             v-if="timerStore.isClockedIn"
             to="/dtr"
-            class="inline-flex items-center gap-1.5 rounded-full border border-foreground/30 bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums"
+            class="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums transition-colors duration-150"
+            :class="timerStore.isOnBreak ? 'border-status-pending/45' : 'border-foreground/30'"
+            :title="timerStore.isOnBreak ? 'Currently on break — open Daily Time Record' : 'Shift in progress — open Daily Time Record'"
           >
-            <span class="size-1.5 rounded-full bg-status-synced animate-pulse" />
-            {{ timerStore.formattedElapsed }}
+            <span
+              class="size-1.5 rounded-full animate-pulse"
+              :class="timerStore.isOnBreak ? 'bg-status-pending' : 'bg-status-synced'"
+            />
+            <template v-if="timerStore.isOnBreak">
+              On Break · {{ timerStore.formattedTotalBreak }}
+            </template>
+            <template v-else>
+              {{ timerStore.formattedElapsed }}
+            </template>
           </RouterLink>
           <SyncStatusBadge />
           <div class="flex items-center gap-1.5 md:hidden">

@@ -48,7 +48,8 @@ final class InternshipProfileController extends Controller
          *     required_minutes?: int,
          *     default_break_minutes?: int,
          *     timezone?: string,
-         *     start_date?: string|null
+         *     start_date?: string|null,
+         *     excluded_dates?: list<array{date: string, type: string, label: string|null}>
          * } $validated
          */
         $validated = $request->validated();

@@ -24,10 +24,23 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     // Inspect Sync Status popover while online
     await syncedPill.click()
     await expect(page.getByText('Everything is up to date')).toBeVisible()
-    await page.keyboard.press('Escape')
+    await syncedPill.click()
+    await expect(page.getByText('Everything is up to date')).toHaveCount(0)
 
     // 2. Simulate Airplane Mode / Offline commute
     await context.setOffline(true)
+
+    // Test Live Shift Break Tracker on Overview while offline (Clock In -> Take Break -> Resume -> Clock Out)
+    await page.getByRole('button', { name: 'Clock In', exact: true }).click()
+    await expect(page.getByText('Shift in Progress')).toBeVisible()
+    await page.getByRole('button', { name: 'Take Break', exact: true }).click()
+    await expect(page.getByText('On Break').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Resume Work', exact: true }).click()
+    await expect(page.getByText('Shift in Progress')).toBeVisible()
+    await page.getByRole('button', { name: 'Clock Out', exact: true }).click()
+    await page.getByLabel('What did you work on?').fill('Quick live shift with break')
+    await page.getByRole('button', { name: /Clock Out & Save/i }).click()
+    await expect(page.getByText('Shift in Progress')).toHaveCount(0)
 
     // Log a manual 8h shift while offline
     await page.getByRole('link', { name: 'Daily Time Record', exact: true }).click()
@@ -64,6 +77,17 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await expect(page.getByLabel('Today')).toHaveValue(/- Verify Playwright offline sync/)
     await page.getByRole('button', { name: 'Save Standup' }).click()
     await expect(page.getByText('Verify Playwright offline sync')).toBeVisible()
+
+    // Verify 1-click Standup Share Formatter popover (Slack / Discord / Teams / Plain)
+    const copyChatBtn = page.getByRole('button', { name: /Copy for Chat/i }).first()
+    await copyChatBtn.click()
+    const sharePopover = page.getByRole('dialog', { name: /Copy for Chat/i })
+    await expect(sharePopover).toBeVisible()
+    await sharePopover.getByRole('tab', { name: 'Discord' }).click()
+    await expect(sharePopover.getByText(/\*\*Yesterday\*\*/)).toBeVisible()
+    await sharePopover.getByRole('tab', { name: 'Slack' }).click()
+    await expect(sharePopover.getByText(/\*Yesterday\*/)).toBeVisible()
+    await copyChatBtn.click()
 
     // Log a Note while offline
     await page.getByRole('link', { name: 'Notes', exact: true }).click()
@@ -103,6 +127,13 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
     await page.getByRole('tab', { name: '3M' }).click()
     await expect(dayDetails).toBeVisible()
 
+    // Mark a Holiday / Day Off from Overview Heatmap and verify it syncs into Settings
+    await dayDetails.getByRole('button', { name: 'Mark Day Off' }).click()
+    await page.getByLabel('Note (optional)').fill('Thesis Defense')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dayDetails.getByText(/Thesis Defense/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Synced$/ })).toBeVisible({ timeout: 20_000 })
+
     await page.getByRole('link', { name: 'Tasks', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
     await expect(page.getByText('Fix Sanctum token bug', { exact: true })).toBeVisible()
@@ -140,6 +171,8 @@ test.describe('Offline-First Sync & DTR PDF Export', () => {
 
     // 8. Verify One-Click JSON Backup Export & Duplicate-Safe Restore inside Settings
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await expect(page.getByRole('heading', { name: /Holidays & Excused Days/i })).toBeVisible()
+    await expect(page.getByLabel('Marked holidays and excused days').getByText('Thesis Defense')).toBeVisible()
     await expect(page.getByRole('heading', { name: /Backup & Restore/i })).toBeVisible()
     const [backupDownload] = await Promise.all([
       page.waitForEvent('download'),

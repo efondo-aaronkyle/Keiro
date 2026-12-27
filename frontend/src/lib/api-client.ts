@@ -1,4 +1,5 @@
 import type {
+  ExcludedDayEntry,
   LocalDevNote,
   LocalInternshipProfile,
   LocalStandupEntry,
@@ -32,6 +33,7 @@ export interface InternshipProfileDto {
   default_break_minutes: number
   timezone: string
   start_date: string | null
+  excluded_dates?: ExcludedDayEntry[]
   client_updated_at: string
 }
 

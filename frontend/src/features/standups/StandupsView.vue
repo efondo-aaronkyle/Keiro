@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import {
-  Check,
   CheckSquare,
-  Copy,
   Download,
   Flame,
   Pencil,
@@ -21,6 +19,7 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import DatePicker from '@/components/shared/DatePicker.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import StandupSharePopover from '@/components/shared/StandupSharePopover.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,10 +35,11 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { LocalStandupEntry } from '@/db/keiro-db'
-import { standupRepo, taskRepo } from '@/db/repositories'
+import type { ExcludedDayEntry, LocalStandupEntry } from '@/db/keiro-db'
+import { profileRepo, standupRepo, taskRepo } from '@/db/repositories'
 import { calculateStandupStreak } from '@/lib/analytics'
-import { downloadStandupMarkdown, formatStandupForClipboard } from '@/lib/reports'
+import { downloadStandupMarkdown } from '@/lib/reports'
+import { normalizeExcludedDays } from '@/lib/schedule'
 import { buildStandupAutofillFromTasks } from '@/lib/tasks'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
@@ -52,8 +52,8 @@ const syncStore = useSyncStore()
 
 const loading = ref<boolean>(true)
 const entries = ref<LocalStandupEntry[]>([])
+const excludedDates = ref<ExcludedDayEntry[]>([])
 const searchQuery = ref<string>('')
-const copiedId = ref<string | null>(null)
 const exporting = ref<boolean>(false)
 
 const todayStr = getWorkDateInTimezone(
@@ -93,7 +93,9 @@ const existingForFormDate = computed<LocalStandupEntry | null>(() => {
   return match
 })
 
-const streak = computed<number>(() => calculateStandupStreak(entries.value, todayStr))
+const streak = computed<number>(() =>
+  calculateStandupStreak(entries.value, todayStr, excludedDates.value),
+)
 
 const hasTodayStandup = computed<boolean>(() =>
   entries.value.some((entry) => entry.entry_date === todayStr),
@@ -171,7 +173,14 @@ async function loadEntries(showSkeleton = false): Promise<void> {
   if (showSkeleton) {
     loading.value = true
   }
-  entries.value = await standupRepo.listActive()
+  const [loadedEntries, profile] = await Promise.all([
+    standupRepo.listActive(),
+    profileRepo.getCurrent(),
+  ])
+  entries.value = loadedEntries
+  excludedDates.value = normalizeExcludedDays(
+    profile?.excluded_dates ?? authStore.user?.internship_profile?.excluded_dates ?? [],
+  )
   loading.value = false
 }
 
@@ -200,17 +209,6 @@ async function handleSaveForm(): Promise<void> {
   toast.success(wasUpdate ? 'Standup updated.' : 'Standup saved.')
   await loadEntries()
   void syncStore.syncNow()
-}
-
-async function handleCopyStandup(entry: LocalStandupEntry): Promise<void> {
-  await navigator.clipboard.writeText(formatStandupForClipboard(entry))
-  copiedId.value = entry.id
-  toast.success('Copied update to clipboard.')
-  setTimeout(() => {
-    if (copiedId.value === entry.id) {
-      copiedId.value = null
-    }
-  }, 1600)
 }
 
 async function handleExportMarkdownFile(): Promise<void> {
@@ -444,24 +442,7 @@ onMounted(() => {
               </div>
 
               <div class="flex items-center gap-1">
-                <Tooltip>
-                  <TooltipTrigger as-child>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      class="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                      @click="handleCopyStandup(entry)"
-                    >
-                      <Check v-if="copiedId === entry.id" class="h-3 w-3 text-status-synced" />
-                      <Copy v-else class="h-3 w-3" />
-                      {{ copiedId === entry.id ? 'Copied' : 'Copy' }}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent class="text-xs">
-                    Copy clean update ready to paste anywhere
-                  </TooltipContent>
-                </Tooltip>
+                <StandupSharePopover :entry="entry" />
 
                 <Tooltip>
                   <TooltipTrigger as-child>

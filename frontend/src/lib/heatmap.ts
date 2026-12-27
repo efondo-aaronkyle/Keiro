@@ -1,4 +1,9 @@
-import type { LocalStandupEntry, LocalTask, LocalTimeLog } from '@/db/keiro-db'
+import type {
+  ExcludedDayEntry,
+  LocalStandupEntry,
+  LocalTask,
+  LocalTimeLog,
+} from '@/db/keiro-db'
 import { getWorkDateInTimezone } from '@/stores/timer'
 
 export type HeatmapLevel = 0 | 1 | 2 | 3 | 4
@@ -13,6 +18,7 @@ export interface HeatmapDayCell {
   shifts: LocalTimeLog[]
   standup: LocalStandupEntry | null
   completedTasks: LocalTask[]
+  excludedDay: ExcludedDayEntry | null
   level: HeatmapLevel
 }
 
@@ -47,6 +53,7 @@ export interface BuildHeatmapInput {
   logs: LocalTimeLog[]
   standups: LocalStandupEntry[]
   tasks: LocalTask[]
+  excludedDates?: ExcludedDayEntry[]
   todayDate: string
   timezone: string
   weekCount?: number
@@ -143,6 +150,11 @@ export function buildActivityHeatmap(input: BuildHeatmapInput): ActivityHeatmapD
     completedTasksByDate.set(completedDate, list)
   }
 
+  const excludedByDate = new Map<string, ExcludedDayEntry>()
+  for (const excluded of input.excludedDates ?? []) {
+    excludedByDate.set(excluded.date, excluded)
+  }
+
   // Align final week column so today sits inside the last column (Sun..Sat)
   const todayWeekday = getUtcWeekday(input.todayDate)
   const currentWeekSunday = shiftIsoDate(input.todayDate, -todayWeekday)
@@ -168,6 +180,7 @@ export function buildActivityHeatmap(input: BuildHeatmapInput): ActivityHeatmapD
       const totalMinutes = shifts.reduce((sum, item) => sum + Math.max(0, item.duration_minutes), 0)
       const standup = isFuture ? null : (standupByDate.get(date) ?? null)
       const completedTasks = isFuture ? [] : (completedTasksByDate.get(date) ?? [])
+      const excludedDay = excludedByDate.get(date) ?? null
       const level: HeatmapLevel = isFuture
         ? 0
         : calculateHeatmapLevel(
@@ -187,6 +200,7 @@ export function buildActivityHeatmap(input: BuildHeatmapInput): ActivityHeatmapD
         shifts,
         standup,
         completedTasks,
+        excludedDay,
         level,
       }
 
@@ -235,27 +249,35 @@ export function buildActivityHeatmap(input: BuildHeatmapInput): ActivityHeatmapD
       if (runningStreak > longestStreak) {
         longestStreak = runningStreak
       }
-    } else {
+    } else if (day.excludedDay === null) {
       runningStreak = 0
     }
   }
 
-  // Current attendance streak (keeps streak alive if yesterday was active even if today isn't yet)
+  // Current attendance streak (bridges across marked Holidays / School Days / Excused Leaves)
   let currentStreak = 0
   const lastIndex = nonFutureDays.length - 1
   if (lastIndex >= 0) {
-    const startIdx =
-      nonFutureDays[lastIndex]?.level && nonFutureDays[lastIndex]!.level > 0
-        ? lastIndex
-        : lastIndex - 1 >= 0 && nonFutureDays[lastIndex - 1]!.level > 0
-          ? lastIndex - 1
-          : -1
+    let startIdx = lastIndex
+    if (nonFutureDays[startIdx]!.level === 0) {
+      startIdx -= 1
+      while (
+        startIdx >= 0 &&
+        nonFutureDays[startIdx]!.level === 0 &&
+        nonFutureDays[startIdx]!.excludedDay !== null
+      ) {
+        startIdx -= 1
+      }
+    }
 
-    for (let i = startIdx; i >= 0; i -= 1) {
-      if (nonFutureDays[i]!.level > 0) {
-        currentStreak += 1
-      } else {
-        break
+    if (startIdx >= 0 && nonFutureDays[startIdx]!.level > 0) {
+      for (let i = startIdx; i >= 0; i -= 1) {
+        const day = nonFutureDays[i]!
+        if (day.level > 0) {
+          currentStreak += 1
+        } else if (day.excludedDay === null) {
+          break
+        }
       }
     }
   }
@@ -275,17 +297,19 @@ export function buildActivityHeatmap(input: BuildHeatmapInput): ActivityHeatmapD
   }
 }
 
+const HEATMAP_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
 /**
  * Formats an ISO calendar date (YYYY-MM-DD) into a readable label (e.g., "Fri, Dec 25, 2026").
  */
 export function formatHeatmapDate(isoDate: string): string {
   const parsed = new Date(`${isoDate}T12:00:00Z`)
   if (Number.isNaN(parsed.getTime())) return isoDate
-  return parsed.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  return HEATMAP_DATE_FORMATTER.format(parsed)
 }

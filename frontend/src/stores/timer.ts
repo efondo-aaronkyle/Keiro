@@ -4,6 +4,19 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { LocalTimeLog } from '@/db/keiro-db'
 import { timeLogRepo } from '@/db/repositories'
+import {
+  type ActiveBreakState,
+  beginBreak,
+  clearActiveBreakState,
+  computeCurrentBreakSeconds,
+  computeNetWorkSeconds,
+  computeRecordedBreakMinutes,
+  computeTotalBreakSeconds,
+  createInitialBreakState,
+  endBreak,
+  loadActiveBreakState,
+  saveActiveBreakState,
+} from '@/lib/shift-break'
 import { useSyncStore } from '@/stores/sync'
 
 export function formatElapsedClock(totalSeconds: number): string {
@@ -25,19 +38,40 @@ export function getWorkDateInTimezone(date: Date, timezone: string): string {
 
 export const useTimerStore = defineStore('timer', () => {
   const activeShift = ref<LocalTimeLog | null>(null)
+  const breakState = ref<ActiveBreakState | null>(null)
   const elapsedSeconds = ref<number>(0)
+  const currentBreakSeconds = ref<number>(0)
+  const totalBreakSeconds = ref<number>(0)
   let tickerId: number | null = null
 
   const isClockedIn = computed<boolean>(() => activeShift.value !== null)
+  const isOnBreak = computed<boolean>(() => breakState.value?.breakStartedAt !== null && breakState.value !== null)
+  const usedLiveBreaks = computed<boolean>(() => breakState.value?.usedLiveBreaks ?? false)
+  const breakCount = computed<number>(() => breakState.value?.breakCount ?? 0)
+  const recordedBreakMinutes = computed<number>(() =>
+    computeRecordedBreakMinutes(totalBreakSeconds.value),
+  )
+
   const formattedElapsed = computed<string>(() => formatElapsedClock(elapsedSeconds.value))
+  const formattedCurrentBreak = computed<string>(() =>
+    formatElapsedClock(currentBreakSeconds.value),
+  )
+  const formattedTotalBreak = computed<string>(() => formatElapsedClock(totalBreakSeconds.value))
 
   function updateElapsed(): void {
     if (!activeShift.value) {
       elapsedSeconds.value = 0
+      currentBreakSeconds.value = 0
+      totalBreakSeconds.value = 0
       return
     }
-    const startedMs = new Date(activeShift.value.clock_in_at).getTime()
-    elapsedSeconds.value = Math.max(0, Math.floor((Date.now() - startedMs) / 1000))
+    const nowMs = Date.now()
+    const currentState = breakState.value ?? createInitialBreakState(activeShift.value.id)
+    const curBreak = computeCurrentBreakSeconds(currentState, nowMs)
+    const totBreak = computeTotalBreakSeconds(currentState, nowMs)
+    currentBreakSeconds.value = curBreak
+    totalBreakSeconds.value = totBreak
+    elapsedSeconds.value = computeNetWorkSeconds(activeShift.value.clock_in_at, totBreak, nowMs)
   }
 
   function startTicker(): void {
@@ -56,10 +90,15 @@ export const useTimerStore = defineStore('timer', () => {
   async function hydrateActiveShift(): Promise<void> {
     activeShift.value = await timeLogRepo.findOpenShift()
     if (activeShift.value) {
+      breakState.value = loadActiveBreakState(activeShift.value.id)
       startTicker()
     } else {
       stopTicker()
+      breakState.value = null
+      clearActiveBreakState()
       elapsedSeconds.value = 0
+      currentBreakSeconds.value = 0
+      totalBreakSeconds.value = 0
     }
   }
 
@@ -80,6 +119,9 @@ export const useTimerStore = defineStore('timer', () => {
 
     const saved = await timeLogRepo.upsert(shift)
     activeShift.value = saved
+    const initialBreak = createInitialBreakState(saved.id)
+    breakState.value = initialBreak
+    saveActiveBreakState(initialBreak)
     startTicker()
 
     const syncStore = useSyncStore()
@@ -88,21 +130,59 @@ export const useTimerStore = defineStore('timer', () => {
     return saved
   }
 
+  function startBreak(): boolean {
+    if (!activeShift.value || isOnBreak.value) {
+      return false
+    }
+    const base = breakState.value ?? createInitialBreakState(activeShift.value.id)
+    const next = beginBreak(base, new Date().toISOString())
+    breakState.value = next
+    saveActiveBreakState(next)
+    updateElapsed()
+    return true
+  }
+
+  function resumeWork(): boolean {
+    if (!activeShift.value || !isOnBreak.value || !breakState.value) {
+      return false
+    }
+    const next = endBreak(breakState.value, Date.now())
+    breakState.value = next
+    saveActiveBreakState(next)
+    updateElapsed()
+    return true
+  }
+
   async function clockOut(summaryNote = '', breakMinutesOverride?: number): Promise<LocalTimeLog | null> {
     if (!activeShift.value) {
       return null
     }
 
     const now = new Date()
+    let finalBreakState = breakState.value
+    if (finalBreakState && finalBreakState.breakStartedAt !== null) {
+      finalBreakState = endBreak(finalBreakState, now.getTime())
+    }
+
+    const trackedBreakMins = finalBreakState
+      ? computeRecordedBreakMinutes(computeTotalBreakSeconds(finalBreakState, now.getTime()))
+      : 0
+
+    const resolvedBreakMinutes =
+      breakMinutesOverride !== undefined
+        ? Math.max(0, breakMinutesOverride)
+        : finalBreakState?.usedLiveBreaks
+          ? trackedBreakMins
+          : activeShift.value.break_minutes
+
     const startedMs = new Date(activeShift.value.clock_in_at).getTime()
     const grossMinutes = Math.max(0, Math.floor((now.getTime() - startedMs) / 60000))
-    const breakMinutes = Math.max(0, breakMinutesOverride ?? activeShift.value.break_minutes)
-    const netMinutes = Math.max(0, grossMinutes - breakMinutes)
+    const netMinutes = Math.max(0, grossMinutes - resolvedBreakMinutes)
 
     const closed = await timeLogRepo.upsert({
       ...activeShift.value,
       clock_out_at: now.toISOString(),
-      break_minutes: breakMinutes,
+      break_minutes: resolvedBreakMinutes,
       duration_minutes: netMinutes,
       shift_type: netMinutes > 480 ? 'overtime' : 'regular',
       summary_note: summaryNote.trim(),
@@ -110,7 +190,11 @@ export const useTimerStore = defineStore('timer', () => {
 
     stopTicker()
     activeShift.value = null
+    breakState.value = null
+    clearActiveBreakState()
     elapsedSeconds.value = 0
+    currentBreakSeconds.value = 0
+    totalBreakSeconds.value = 0
 
     const syncStore = useSyncStore()
     void syncStore.syncNow()
@@ -121,10 +205,20 @@ export const useTimerStore = defineStore('timer', () => {
   return {
     activeShift,
     elapsedSeconds,
+    currentBreakSeconds,
+    totalBreakSeconds,
     isClockedIn,
+    isOnBreak,
+    usedLiveBreaks,
+    breakCount,
+    recordedBreakMinutes,
     formattedElapsed,
+    formattedCurrentBreak,
+    formattedTotalBreak,
     hydrateActiveShift,
     clockIn,
+    startBreak,
+    resumeWork,
     clockOut,
   }
 })

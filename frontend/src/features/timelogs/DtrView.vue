@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ColumnDef } from '@tanstack/vue-table'
-import { Clock, Download, Pencil, Play, Plus, Square, Trash2 } from 'lucide-vue-next'
+import { Clock, Coffee, Download, Pencil, Play, Plus, Square, Trash2 } from 'lucide-vue-next'
 import { AnimatePresence, motion } from 'motion-v'
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import CountUp from '@/components/motion/CountUp.vue'
@@ -414,11 +414,34 @@ async function loadLogs(showSkeleton = false): Promise<void> {
   }
   logs.value = await timeLogRepo.listActive()
   await timerStore.hydrateActiveShift()
-  clockOutBreak.value =
-    timerStore.activeShift?.break_minutes ??
-    authStore.user?.internship_profile?.default_break_minutes ??
-    60
+  clockOutBreak.value = timerStore.usedLiveBreaks
+    ? timerStore.recordedBreakMinutes
+    : (timerStore.activeShift?.break_minutes ??
+      authStore.user?.internship_profile?.default_break_minutes ??
+      60)
   loading.value = false
+}
+
+watch(
+  () => [timerStore.usedLiveBreaks, timerStore.recordedBreakMinutes] as const,
+  ([usedLive, mins]) => {
+    if (usedLive) {
+      clockOutBreak.value = mins
+    }
+  },
+)
+
+function handleTakeBreak(): void {
+  if (timerStore.startBreak()) {
+    toast.success('Break started. Work timer paused.')
+  }
+}
+
+function handleResumeWork(): void {
+  if (timerStore.resumeWork()) {
+    clockOutBreak.value = timerStore.recordedBreakMinutes
+    toast.success('Back to work. Break time saved to this shift.')
+  }
 }
 
 async function handleClockIn(): Promise<void> {
@@ -587,25 +610,93 @@ onMounted(() => {
         :animate="{ opacity: 1, y: 0, scale: 1 }"
         :exit="{ opacity: 0, y: -8, scale: 0.99 }"
         :transition="{ duration: 0.2, ease: 'easeOut' }"
-        class="rounded-xl border border-foreground/30 bg-card p-5 space-y-4"
+        class="rounded-xl border bg-card p-5 space-y-4 transition-colors duration-200"
+        :class="timerStore.isOnBreak ? 'border-status-pending/45' : 'border-foreground/30'"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="space-y-0.5">
-            <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-status-synced animate-pulse" />
-              <span class="font-heading text-sm font-semibold">Shift in Progress</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="h-2.5 w-2.5 rounded-full animate-pulse"
+                :class="timerStore.isOnBreak ? 'bg-status-pending' : 'bg-status-synced'"
+              />
+              <span class="font-heading text-sm font-semibold">
+                {{ timerStore.isOnBreak ? 'On Break' : 'Shift in Progress' }}
+              </span>
+              <Badge
+                v-if="!timerStore.isOnBreak && timerStore.totalBreakSeconds > 0"
+                variant="secondary"
+                class="font-mono text-[10px] tabular-nums"
+              >
+                Total break · {{ timerStore.formattedTotalBreak }}
+              </Badge>
             </div>
             <p class="text-xs text-muted-foreground">
-              Clocked in at {{ formatClockInBannerTime(timerStore.activeShift?.clock_in_at) }}
+              <template v-if="timerStore.isOnBreak">
+                Work time paused at
+                <span class="font-mono font-medium text-foreground tabular-nums">
+                  {{ timerStore.formattedElapsed }}
+                </span>
+              </template>
+              <template v-else>
+                Clocked in at {{ formatClockInBannerTime(timerStore.activeShift?.clock_in_at) }}
+              </template>
             </p>
           </div>
-          <div class="font-mono text-2xl font-semibold tracking-tight tabular-nums">
-            {{ timerStore.formattedElapsed }}
+
+          <div class="flex flex-wrap items-center gap-3">
+            <Transition name="keiro-page" mode="out-in">
+              <Button
+                v-if="!timerStore.isOnBreak"
+                key="dtr-break"
+                type="button"
+                variant="outline"
+                size="sm"
+                class="min-w-[136px] cursor-pointer active:scale-[0.98]"
+                @click="handleTakeBreak"
+              >
+                <Coffee class="h-3.5 w-3.5" />
+                Take Break
+              </Button>
+              <Button
+                v-else
+                key="dtr-resume"
+                type="button"
+                variant="default"
+                size="sm"
+                class="min-w-[136px] cursor-pointer active:scale-[0.98]"
+                @click="handleResumeWork"
+              >
+                <Play class="h-3.5 w-3.5" />
+                Resume Work
+              </Button>
+            </Transition>
+
+            <div class="min-w-[116px] text-left sm:text-right">
+              <Transition name="keiro-page" mode="out-in">
+                <div v-if="timerStore.isOnBreak" key="dtr-break-clock">
+                  <p class="text-[10px] uppercase tracking-wider text-status-pending">
+                    Break Time
+                  </p>
+                  <p class="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {{ timerStore.formattedTotalBreak }}
+                  </p>
+                </div>
+                <div v-else key="dtr-work-clock">
+                  <p class="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Work Time
+                  </p>
+                  <p class="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {{ timerStore.formattedElapsed }}
+                  </p>
+                </div>
+              </Transition>
+            </div>
           </div>
         </div>
 
         <form class="grid grid-cols-1 gap-3 sm:grid-cols-12 items-end" @submit.prevent="handleClockOut">
-          <div class="sm:col-span-7 space-y-1.5">
+          <div class="sm:col-span-6 space-y-1.5">
             <Label for="co-summary" class="text-xs text-muted-foreground">What did you work on?</Label>
             <Input
               id="co-summary"
@@ -615,8 +706,13 @@ onMounted(() => {
               class="bg-background"
             />
           </div>
-          <div class="sm:col-span-2 space-y-1.5">
-            <Label for="co-break" class="text-xs text-muted-foreground">Break (min)</Label>
+          <div class="sm:col-span-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <Label for="co-break" class="text-xs text-muted-foreground">Break (min)</Label>
+              <span class="font-mono text-[10px] text-muted-foreground">
+                {{ timerStore.usedLiveBreaks ? 'Auto-tracked' : 'Default' }}
+              </span>
+            </div>
             <NumberField
               id="co-break"
               v-model="clockOutBreak"
@@ -631,7 +727,12 @@ onMounted(() => {
               </NumberFieldContent>
             </NumberField>
           </div>
-          <Button type="submit" size="sm" class="sm:col-span-3 h-9 cursor-pointer">
+          <Button
+            type="submit"
+            size="sm"
+            :variant="timerStore.isOnBreak ? 'outline' : 'default'"
+            class="sm:col-span-3 h-9 cursor-pointer active:scale-[0.98]"
+          >
             <Square class="h-3.5 w-3.5" />
             Clock Out &amp; Save
           </Button>

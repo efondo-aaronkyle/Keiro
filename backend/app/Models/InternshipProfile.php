@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $default_break_minutes
  * @property string $timezone
  * @property CarbonImmutable|null $start_date
+ * @property list<array{date: string, type: string, label: string}>|null $excluded_dates
  * @property CarbonImmutable $client_updated_at
  */
 final class InternshipProfile extends Model
@@ -44,6 +45,7 @@ final class InternshipProfile extends Model
         'default_break_minutes',
         'timezone',
         'start_date',
+        'excluded_dates',
         'client_updated_at',
     ];
 
@@ -56,6 +58,7 @@ final class InternshipProfile extends Model
             'required_minutes' => 'integer',
             'default_break_minutes' => 'integer',
             'start_date' => 'immutable_date',
+            'excluded_dates' => 'array',
             'client_updated_at' => 'immutable_datetime',
         ];
     }
