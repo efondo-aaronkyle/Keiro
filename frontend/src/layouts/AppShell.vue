@@ -63,29 +63,26 @@ const timerStore = useTimerStore()
 
 const paletteOpen = ref<boolean>(false)
 
-const workspaceNavItems = [
+const dailyNavItems = [
   { to: '/', label: 'Overview', shortLabel: 'Home', icon: LayoutGrid },
   { to: '/dtr', label: 'Daily Time Record', shortLabel: 'Time', icon: Clock },
   { to: '/tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
   { to: '/standups', label: 'Standups', shortLabel: 'Standup', icon: CheckSquare },
   { to: '/notes', label: 'Notes', shortLabel: 'Notes', icon: Code2 },
+]
+
+const reportNavItems = [
   { to: '/reports', label: 'Weekly Report', shortLabel: 'Report', icon: FileText },
   { to: '/summary', label: 'Internship Summary', shortLabel: 'Summary', icon: Award },
 ]
 
-const mobileTabItems = [
-  workspaceNavItems[0]!,
-  workspaceNavItems[1]!,
-  workspaceNavItems[2]!,
-  workspaceNavItems[3]!,
-  workspaceNavItems[4]!,
-]
+const mobileTabItems = dailyNavItems
 
 const systemNavItems = [
   { to: '/settings', label: 'Settings', shortLabel: 'Config', icon: Settings },
 ]
 
-const allNavItems = [...workspaceNavItems, ...systemNavItems]
+const allNavItems = [...dailyNavItems, ...reportNavItems, ...systemNavItems]
 
 const activePageLabel = computed<string>(() => {
   const match = allNavItems.find((item) => item.to === route.path)
@@ -194,15 +191,15 @@ onUnmounted(() => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <!-- Primary Workspace Group -->
+        <!-- Daily Workflow Group -->
         <SidebarGroup>
           <SidebarGroupLabel class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Workspace
+            Daily
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu class="group-data-[collapsible=icon]:items-center">
               <SidebarMenuItem
-                v-for="item in workspaceNavItems"
+                v-for="item in dailyNavItems"
                 :key="item.to"
                 class="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center"
               >
@@ -228,7 +225,35 @@ onUnmounted(() => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <!-- Preferences Group (directly below Workspace) -->
+        <!-- Reports & Exports Group -->
+        <SidebarGroup class="pt-0">
+          <SidebarGroupLabel class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+            Reports
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu class="group-data-[collapsible=icon]:items-center">
+              <SidebarMenuItem
+                v-for="item in reportNavItems"
+                :key="item.to"
+                class="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center"
+              >
+                <SidebarMenuButton
+                  as-child
+                  :is-active="route.path === item.to"
+                  :tooltip="item.label"
+                  class="group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
+                >
+                  <RouterLink :to="item.to">
+                    <component :is="item.icon" class="size-4 shrink-0" />
+                    <span class="truncate group-data-[collapsible=icon]:hidden">{{ item.label }}</span>
+                  </RouterLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <!-- Preferences Group -->
         <SidebarGroup class="pt-0">
           <SidebarGroupLabel class="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
             Preferences
