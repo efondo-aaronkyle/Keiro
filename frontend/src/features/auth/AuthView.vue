@@ -51,11 +51,11 @@ async function handleSubmit(): Promise<void> {
     <header class="relative z-10 mx-auto flex w-full max-w-md items-center justify-between px-4 pt-6">
       <div class="flex items-center gap-2.5">
         <div
-          class="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card font-heading text-sm font-bold"
+          class="flex h-9 w-9 items-center justify-center rounded-xl border-[1.5px] border-ink bg-primary text-primary-foreground font-heading text-base font-extrabold shadow-[2px_2px_0_0_var(--shadow-ink)]"
         >
           K
         </div>
-        <span class="font-heading text-sm font-semibold tracking-tight">Keiro</span>
+        <span class="font-heading text-base font-extrabold tracking-tight">KEIRO</span>
       </div>
       <div class="flex items-center gap-2">
         <ThemeSwitcher />
@@ -64,9 +64,9 @@ async function handleSubmit(): Promise<void> {
     </header>
 
     <main class="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-      <BlurFade :y-offset="10" class="rounded-xl border border-border bg-card/95 backdrop-blur-xs p-6 space-y-6">
+      <BlurFade :y-offset="10" class="rounded-2xl border-[1.5px] border-ink bg-card p-6 shadow-[4px_4px_0_0_var(--shadow-ink)] space-y-6">
         <div class="space-y-1.5">
-          <h1 class="font-heading text-2xl font-semibold tracking-tight">
+          <h1 class="font-heading text-2xl font-extrabold tracking-tight">
             <BlurText
               :key="mode"
               :text="mode === 'login' ? 'Sign in to Keiro' : 'Create your account'"
@@ -77,19 +77,27 @@ async function handleSubmit(): Promise<void> {
           </p>
         </div>
 
-        <div class="grid grid-cols-2 rounded-lg border border-border bg-background p-1 text-xs">
+        <div class="grid grid-cols-2 gap-1 rounded-xl border-[1.5px] border-ink bg-muted p-1 text-xs">
           <button
             type="button"
-            class="rounded-md py-1.5 font-medium transition-colors cursor-pointer"
-            :class="mode === 'login' ? 'bg-accent text-foreground' : 'text-muted-foreground'"
+            class="rounded-lg py-1.5 font-semibold transition-all cursor-pointer"
+            :class="
+              mode === 'login'
+                ? 'border border-ink bg-primary text-primary-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]'
+                : 'text-muted-foreground hover:text-foreground'
+            "
             @click="mode = 'login'"
           >
             Sign In
           </button>
           <button
             type="button"
-            class="rounded-md py-1.5 font-medium transition-colors cursor-pointer"
-            :class="mode === 'register' ? 'bg-accent text-foreground' : 'text-muted-foreground'"
+            class="rounded-lg py-1.5 font-semibold transition-all cursor-pointer"
+            :class="
+              mode === 'register'
+                ? 'border border-ink bg-primary text-primary-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]'
+                : 'text-muted-foreground hover:text-foreground'
+            "
             @click="mode = 'register'"
           >
             Register

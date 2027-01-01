@@ -22,16 +22,27 @@ const overviewCache: { current: OverviewSnapshot | null } = { current: null }
 </script>
 
 <script setup lang="ts">
-import { ArrowRight, CheckSquare, Clock, Code2, Flame, Hourglass, Play, Plus } from 'lucide-vue-next'
+import {
+  ArrowRight,
+  CheckSquare,
+  ChevronRight,
+  Clock,
+  Code2,
+  Flame,
+  Hourglass,
+  ListTodo,
+  Play,
+  Plus,
+  Sun,
+} from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
+import CountUp from '@/components/motion/CountUp.vue'
 import SpotlightCard from '@/components/motion/SpotlightCard.vue'
 import ActiveShiftBanner from '@/components/shared/ActiveShiftBanner.vue'
 import ActivityHeatmap from '@/components/shared/ActivityHeatmap.vue'
-import PageHeader from '@/components/shared/PageHeader.vue'
-import StatCard from '@/components/shared/StatCard.vue'
 import WeeklyVelocityChart from '@/components/shared/WeeklyVelocityChart.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,7 +61,11 @@ import {
   type DailyVelocityPoint,
 } from '@/lib/analytics'
 import { calculateOjtCompletionPercent, formatDurationMinutes } from '@/lib/duration'
-import { calculateProjectedFinishDate, getExcludedDayTypeLabel, normalizeExcludedDays } from '@/lib/schedule'
+import {
+  calculateProjectedFinishDate,
+  getExcludedDayTypeLabel,
+  normalizeExcludedDays,
+} from '@/lib/schedule'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncStore } from '@/stores/sync'
 import { getWorkDateInTimezone, useTimerStore } from '@/stores/timer'
@@ -79,6 +94,20 @@ const timezone = computed<string>(
   () => authStore.user?.internship_profile?.timezone || 'Asia/Manila',
 )
 const todayDate = computed<string>(() => getWorkDateInTimezone(new Date(), timezone.value))
+
+const bannerDateLabel = computed<string>(() => {
+  const parsed = new Date(`${todayDate.value}T12:00:00Z`)
+  if (Number.isNaN(parsed.getTime())) return todayDate.value
+  return parsed
+    .toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
+    .toUpperCase()
+})
 
 const requiredMinutes = computed<number>(
   () => authStore.user?.internship_profile?.required_minutes ?? 30000,
@@ -111,6 +140,9 @@ const standupStreak = computed<number>(() =>
 )
 const weeklyVelocity = computed<DailyVelocityPoint[]>(() =>
   buildWeeklyVelocity(logs.value, todayDate.value),
+)
+const openTasks = computed<LocalTask[]>(() =>
+  tasks.value.filter((task) => task.status !== 'done').slice(0, 4),
 )
 const latestStandup = computed<LocalStandupEntry | null>(() => standups.value[0] ?? null)
 const latestNote = computed<LocalDevNote | null>(() => notes.value[0] ?? null)
@@ -181,50 +213,89 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <PageHeader
-      :title="`Welcome back, ${authStore.user?.name || 'Intern'}.`"
+  <div class="space-y-5">
+    <!-- Illustrated Warm Studio Hero Greeting Banner -->
+    <header
+      class="relative overflow-hidden rounded-2xl border-[1.5px] border-ink bg-card shadow-[3px_3px_0_0_var(--shadow-ink)]"
     >
-      <template #actions>
-        <Button
-          v-if="!timerStore.isClockedIn"
-          size="sm"
-          class="cursor-pointer active:scale-[0.98]"
-          @click="quickClockIn"
-        >
-          <Play class="h-3.5 w-3.5" />
-          Clock In
-        </Button>
-      </template>
-    </PageHeader>
+      <!-- Offline-Precached Cozy Illustrated Studio Artwork -->
+      <img
+        src="/keiro-hero-banner.jpg"
+        alt=""
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-95 dark:opacity-35 select-none"
+      />
+      <!-- Soft Warm Paper Fade Scrim for Guaranteed Contrast -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 bg-gradient-to-r from-card via-card/90 via-45% to-card/10 dark:from-card dark:via-card/92 dark:to-card/45"
+      />
+
+      <div class="relative z-10 flex flex-col justify-between gap-4 p-5 sm:p-6 md:min-h-[156px]">
+        <div class="space-y-1.5 max-w-xl">
+          <p class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground">
+            <Sun class="h-3.5 w-3.5 text-foreground/80" />
+            <span>{{ bannerDateLabel }}</span>
+          </p>
+          <h1 class="font-heading text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-foreground">
+            Welcome back, {{ authStore.user?.name || 'Intern' }}.
+          </h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <Button
+            v-if="!timerStore.isClockedIn"
+            type="button"
+            size="sm"
+            class="h-9 px-4 cursor-pointer"
+            @click="quickClockIn"
+          >
+            <Play class="h-3.5 w-3.5" />
+            Clock In
+          </Button>
+          <Button
+            v-else
+            type="button"
+            size="sm"
+            class="h-9 px-4 cursor-pointer"
+            @click="router.push('/dtr')"
+          >
+            <Clock class="h-3.5 w-3.5" />
+            Daily Time Record
+            <ArrowRight class="h-3.5 w-3.5" />
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="h-9 px-4 cursor-pointer"
+            @click="router.push({ path: '/standups', query: { action: 'new' } })"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            Log Standup
+          </Button>
+        </div>
+      </div>
+    </header>
 
     <!-- Live Active Shift & Break Tracker Banner -->
     <ActiveShiftBanner @clocked-out="loadOverview(false)" />
 
-    <!-- Exact-Position Skeleton State matching dashboard-01 KPI & Chart Geometry -->
+    <!-- Exact-Position Skeleton State -->
     <template v-if="loading">
-      <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4" aria-label="Loading metrics">
-        <article
-          v-for="idx in 4"
-          :key="idx"
-          class="rounded-xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-4"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <Skeleton class="h-3.5 w-24" />
-            <Skeleton class="h-5 w-14 rounded-md" />
-          </div>
-          <div class="space-y-2">
-            <Skeleton class="h-7 w-28" />
-            <Skeleton v-if="idx === 1" class="h-1 w-full rounded-full" />
-          </div>
-          <div class="space-y-1.5">
-            <Skeleton class="h-3.5 w-32" />
-            <Skeleton class="h-3 w-24" />
-          </div>
-        </article>
+      <section
+        class="grid grid-cols-1 divide-y divide-border rounded-2xl border-[1.5px] border-ink bg-card shadow-[2.5px_2.5px_0_0_var(--shadow-ink)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+        aria-label="Loading metrics"
+      >
+        <div v-for="idx in 4" :key="idx" class="p-4 sm:p-5 space-y-3">
+          <Skeleton class="h-3.5 w-24" />
+          <Skeleton class="h-7 w-28" />
+          <Skeleton class="h-3 w-32" />
+        </div>
       </section>
 
-      <section class="rounded-xl border border-border bg-card p-5 space-y-4" aria-label="Loading velocity chart">
+      <section class="rounded-2xl border-[1.5px] border-ink bg-card p-5 space-y-4" aria-label="Loading velocity chart">
         <div class="flex items-center justify-between">
           <div class="space-y-1.5">
             <Skeleton class="h-4 w-44" />
@@ -241,128 +312,388 @@ onMounted(() => {
             <Skeleton class="w-full max-w-[36px] rounded-t-md" :style="{ height: `${hPct}%` }" />
           </div>
         </div>
-        <div class="grid grid-cols-7 gap-2 border-t border-border/60 pt-2 sm:gap-3">
-          <div v-for="idx in 7" :key="idx" class="flex justify-center">
-            <Skeleton class="h-3 w-7" />
-          </div>
-        </div>
       </section>
 
-      <section class="rounded-xl border border-border bg-card p-5 space-y-5" aria-label="Loading activity heatmap">
-        <div class="flex items-center justify-between gap-3">
-          <div class="space-y-1.5">
-            <Skeleton class="h-4 w-40" />
-            <Skeleton class="h-3.5 w-72" />
-          </div>
-          <Skeleton class="h-7 w-28 rounded-md" />
-        </div>
-        <div class="grid grid-cols-2 gap-4 border-y border-border/70 py-3.5 sm:grid-cols-4">
-          <div v-for="idx in 4" :key="idx" class="space-y-1.5">
-            <Skeleton class="h-3 w-16" />
-            <Skeleton class="h-4 w-14" />
-          </div>
-        </div>
+      <section class="rounded-2xl border-[1.5px] border-ink bg-card p-5 space-y-5" aria-label="Loading activity heatmap">
+        <Skeleton class="h-4 w-40" />
         <Skeleton class="h-32 w-full rounded-lg" />
-        <div class="grid grid-cols-1 gap-4 border-t border-border/70 pt-4 md:grid-cols-3">
-          <div v-for="idx in 3" :key="idx" class="space-y-2">
-            <Skeleton class="h-3.5 w-24" />
-            <Skeleton class="h-3 w-40" />
-            <Skeleton class="h-3 w-28" />
-          </div>
-        </div>
-      </section>
-
-      <section class="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Loading recent activity">
-        <article
-          v-for="idx in 2"
-          :key="idx"
-          class="rounded-xl border border-border bg-card p-5 space-y-4"
-        >
-          <div class="flex items-center justify-between">
-            <Skeleton class="h-4 w-32" />
-            <Skeleton class="h-4 w-16" />
-          </div>
-          <div class="space-y-2">
-            <Skeleton class="h-3.5 w-full" />
-            <Skeleton class="h-3.5 w-3/4" />
-          </div>
-          <div class="flex items-center justify-between pt-1">
-            <Skeleton class="h-3.5 w-28" />
-            <Skeleton class="h-7 w-24 rounded-md" />
-          </div>
-        </article>
       </section>
     </template>
 
-    <!-- Live Hydrated Content with dashboard-01 KPI Craft & First-Landing Cascade -->
+    <!-- Live Hydrated Studio Overview -->
     <template v-else>
-      <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
-        <BlurFade :delay="0.01" class="h-full">
-          <StatCard
-            label="Completed Hours"
+      <!-- Unified 4-Column Neo-Brutalist KPI Strip (Reference Layout) -->
+      <BlurFade :delay="0.01">
+        <section
+          class="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-2xl border-[1.5px] border-ink bg-card shadow-[2.5px_2.5px_0_0_var(--shadow-ink)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+          aria-label="Internship summary metrics"
+        >
+          <!-- KPI 1: Completed Hours -->
+          <RouterLink
             to="/dtr"
-            :numeric-value="completedMinutes"
-            :formatter="formatDurationMinutes"
-            :badge="`${completionPercent}%`"
-            :progress-percent="completionPercent"
-            :summary="logs.length === 1 ? '1 shift logged' : `${logs.length} shifts logged`"
-            :hint="`Goal: ${formatDurationMinutes(requiredMinutes)}`"
+            class="group flex flex-col justify-between gap-2.5 p-4 sm:p-5 transition-colors hover:bg-muted/45"
           >
-            <template #icon><Clock class="size-3" /></template>
-          </StatCard>
-        </BlurFade>
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Clock class="size-3.5 text-foreground/75" />
+                Completed Hours
+              </span>
+              <Badge variant="default" class="font-mono text-[10px] tabular-nums">
+                {{ completionPercent }}%
+              </Badge>
+            </div>
 
-        <BlurFade :delay="0.03" class="h-full">
-          <StatCard
-            label="Remaining Hours"
+            <div class="flex items-end justify-between gap-3">
+              <p class="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                <CountUp :to="completedMinutes" :formatter="formatDurationMinutes" />
+              </p>
+              <svg viewBox="0 0 64 24" class="h-6 w-16 shrink-0" aria-hidden="true">
+                <path
+                  d="M2 20 L14 15 L26 17 L38 10 L50 12 L62 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="text-status-synced"
+                />
+                <circle cx="62" cy="4" r="2.5" class="fill-status-synced" />
+              </svg>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="h-1.5 w-full overflow-hidden rounded-full border border-ink/30 bg-muted">
+                <div
+                  class="h-full rounded-full bg-pastel-mint transition-all duration-300"
+                  :style="{ width: `${Math.min(100, Math.max(0, completionPercent))}%` }"
+                />
+              </div>
+              <p class="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {{ logs.length === 1 ? '1 shift' : `${logs.length} shifts` }} · Goal {{ formatDurationMinutes(requiredMinutes) }}
+              </p>
+            </div>
+          </RouterLink>
+
+          <!-- KPI 2: Remaining Hours & Smart Finish Forecast -->
+          <RouterLink
             to="/dtr"
-            :numeric-value="remainingMinutes"
-            :formatter="formatDurationMinutes"
-            :badge="estimatedDaysLeft === 1 ? '~1 day' : `~${estimatedDaysLeft} days`"
-            :summary="finishForecast.projectedDate ? `Est. finish: ${finishForecast.formattedDate}` : 'Goal reached!'"
-            :hint="
-              finishForecast.skippedExcludedCount > 0
-                ? `Skips weekends & ${finishForecast.skippedExcludedCount} marked ${finishForecast.skippedExcludedCount === 1 ? 'day off' : 'days off'}`
-                : 'Skips weekends · 8h per day'
-            "
+            class="group flex flex-col justify-between gap-2.5 p-4 sm:p-5 transition-colors hover:bg-muted/45"
           >
-            <template #icon><Hourglass class="size-3" /></template>
-          </StatCard>
-        </BlurFade>
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Hourglass class="size-3.5 text-foreground/75" />
+                Remaining Hours
+              </span>
+              <Badge variant="outline" class="bg-pastel-sky/70 font-mono text-[10px] tabular-nums">
+                {{ estimatedDaysLeft === 1 ? '~1 day' : `~${estimatedDaysLeft} days` }}
+              </Badge>
+            </div>
 
-        <BlurFade :delay="0.05" class="h-full">
-          <StatCard
-            label="Standup Streak"
+            <div class="flex items-end justify-between gap-3">
+              <p class="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                <CountUp :to="remainingMinutes" :formatter="formatDurationMinutes" />
+              </p>
+              <svg viewBox="0 0 64 24" class="h-6 w-16 shrink-0" aria-hidden="true">
+                <path
+                  d="M2 6 L16 9 L30 11 L44 15 L62 19"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="text-foreground/70"
+                />
+                <circle cx="62" cy="19" r="2.5" class="fill-foreground/70" />
+              </svg>
+            </div>
+
+            <div class="space-y-0.5">
+              <p class="truncate text-xs font-semibold text-foreground">
+                {{ finishForecast.projectedDate ? `Est. finish: ${finishForecast.formattedDate}` : 'Goal reached!' }}
+              </p>
+              <p class="truncate font-mono text-[11px] text-muted-foreground">
+                {{
+                  finishForecast.skippedExcludedCount > 0
+                    ? `Skips weekends & ${finishForecast.skippedExcludedCount} marked ${finishForecast.skippedExcludedCount === 1 ? 'day off' : 'days off'}`
+                    : 'Skips weekends · 8h per day'
+                }}
+              </p>
+            </div>
+          </RouterLink>
+
+          <!-- KPI 3: Standup Streak -->
+          <RouterLink
             to="/standups"
-            :numeric-value="standupStreak"
-            :suffix="standupStreak === 1 ? 'day' : 'days'"
-            :badge="standupStreak > 0 ? 'Active' : 'Start'"
-            :summary="standups.length === 1 ? '1 standup logged' : `${standups.length} standups logged`"
-            hint="Daily progress check-ins"
+            class="group flex flex-col justify-between gap-2.5 p-4 sm:p-5 transition-colors hover:bg-muted/45"
           >
-            <template #icon><Flame class="size-3" /></template>
-          </StatCard>
-        </BlurFade>
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Flame class="size-3.5 text-foreground/75" />
+                Standup Streak
+              </span>
+              <Badge variant="outline" class="bg-pastel-peach/80 font-mono text-[10px]">
+                {{ standupStreak > 0 ? 'Active' : 'Start' }}
+              </Badge>
+            </div>
 
-        <BlurFade :delay="0.07" class="h-full">
-          <StatCard
-            label="Saved Notes"
+            <div class="flex items-end justify-between gap-3">
+              <p class="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                <CountUp :to="standupStreak" />
+                <span class="ml-1 font-sans text-xs font-medium text-muted-foreground">
+                  {{ standupStreak === 1 ? 'day' : 'days' }}
+                </span>
+              </p>
+              <svg viewBox="0 0 64 24" class="h-6 w-16 shrink-0" aria-hidden="true">
+                <path
+                  d="M2 18 L18 14 L32 16 L46 8 L62 6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="text-status-pending"
+                />
+                <circle cx="62" cy="6" r="2.5" class="fill-status-pending" />
+              </svg>
+            </div>
+
+            <div class="space-y-0.5">
+              <p class="text-xs font-semibold text-foreground">
+                {{ standups.length === 1 ? '1 standup logged' : `${standups.length} standups logged` }}
+              </p>
+              <p class="font-mono text-[11px] text-muted-foreground">
+                Daily progress check-ins
+              </p>
+            </div>
+          </RouterLink>
+
+          <!-- KPI 4: Saved Notes -->
+          <RouterLink
             to="/notes"
-            :numeric-value="notes.length"
-            badge="Saved"
-            summary="Stored on this device"
-            hint="Works offline · press Ctrl+K"
+            class="group flex flex-col justify-between gap-2.5 p-4 sm:p-5 transition-colors hover:bg-muted/45"
           >
-            <template #icon><Code2 class="size-3" /></template>
-          </StatCard>
-        </BlurFade>
-      </section>
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Code2 class="size-3.5 text-foreground/75" />
+                Saved Notes
+              </span>
+              <Badge variant="outline" class="bg-pastel-lavender/80 font-mono text-[10px]">
+                Offline
+              </Badge>
+            </div>
 
-      <BlurFade :delay="0.09">
+            <div class="flex items-end justify-between gap-3">
+              <p class="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                <CountUp :to="notes.length" />
+              </p>
+              <svg viewBox="0 0 64 24" class="h-6 w-16 shrink-0" aria-hidden="true">
+                <path
+                  d="M2 19 L18 17 L34 11 L48 13 L62 5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="text-foreground/70"
+                />
+                <circle cx="62" cy="5" r="2.5" class="fill-foreground/70" />
+              </svg>
+            </div>
+
+            <div class="space-y-0.5">
+              <p class="text-xs font-semibold text-foreground">
+                Stored on this device
+              </p>
+              <p class="font-mono text-[11px] text-muted-foreground">
+                Works offline · press Ctrl+K
+              </p>
+            </div>
+          </RouterLink>
+        </section>
+      </BlurFade>
+
+      <!-- Two-Column Studio Activity Grid (Up Next Tasks + Latest Updates) -->
+      <BlurFade :delay="0.04">
+        <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <!-- Left: Up Next / Active Tasks (Matches Reference "Needs You" List Card) -->
+          <SpotlightCard class="lg:col-span-7">
+            <div class="flex h-full flex-col p-5 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h2 class="font-heading text-sm font-extrabold uppercase tracking-wide text-foreground">
+                    Up Next
+                  </h2>
+                  <span
+                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-ink bg-pastel-pink px-1.5 font-mono text-[10px] font-bold text-foreground tabular-nums"
+                  >
+                    {{ openTasks.length }}
+                  </span>
+                </div>
+                <RouterLink
+                  to="/tasks"
+                  class="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
+                >
+                  View all
+                  <ArrowRight class="h-3.5 w-3.5" />
+                </RouterLink>
+              </div>
+
+              <div v-if="openTasks.length > 0" class="divide-y divide-border">
+                <RouterLink
+                  v-for="(task, idx) in openTasks"
+                  :key="task.id"
+                  to="/tasks"
+                  class="group flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0 transition-colors"
+                >
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      class="flex size-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-ink shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
+                      :class="
+                        idx % 4 === 0
+                          ? 'bg-pastel-lavender'
+                          : idx % 4 === 1
+                            ? 'bg-pastel-mint'
+                            : idx % 4 === 2
+                              ? 'bg-pastel-peach'
+                              : 'bg-pastel-yellow'
+                      "
+                    >
+                      <ListTodo class="h-4 w-4 text-foreground" />
+                    </span>
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-semibold text-foreground group-hover:underline">
+                        {{ task.title }}
+                      </p>
+                      <p class="truncate text-xs text-muted-foreground">
+                        {{ task.status === 'in_progress' ? 'In Progress' : 'To Do' }}
+                        <template v-if="task.due_date"> · Due {{ task.due_date }}</template>
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                </RouterLink>
+              </div>
+
+              <div v-else class="flex flex-1 flex-col items-start justify-center gap-3 py-4">
+                <p class="text-sm text-muted-foreground">
+                  No open tasks right now. Add mentor tickets or daily goals to track them here.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="cursor-pointer"
+                  @click="router.push({ path: '/tasks', query: { action: 'new' } })"
+                >
+                  <Plus class="h-3.5 w-3.5" />
+                  New Task
+                </Button>
+              </div>
+            </div>
+          </SpotlightCard>
+
+          <!-- Right: Latest Standup & Latest Note Stack -->
+          <div class="lg:col-span-5 flex flex-col gap-4">
+            <SpotlightCard class="flex-1">
+              <div class="flex h-full flex-col justify-between p-5 space-y-3">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <span class="flex size-8 items-center justify-center rounded-xl border-[1.5px] border-ink bg-pastel-mint shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]">
+                        <CheckSquare class="h-4 w-4 text-foreground" />
+                      </span>
+                      <h2 class="font-heading text-sm font-bold text-foreground">
+                        Latest Standup
+                      </h2>
+                    </div>
+                    <span v-if="latestStandup" class="font-mono text-xs text-muted-foreground">
+                      {{ latestStandup.entry_date }}
+                    </span>
+                  </div>
+                  <p v-if="latestStandup" class="text-sm text-muted-foreground line-clamp-2">
+                    <strong class="text-foreground">Today:</strong> {{ latestStandup.today || '—' }}
+                  </p>
+                  <p v-else class="text-sm text-muted-foreground">
+                    Write down what you worked on and your plan for today.
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <RouterLink
+                    to="/standups"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
+                  >
+                    Open Standups
+                    <ArrowRight class="h-3.5 w-3.5" />
+                  </RouterLink>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="h-7 px-2.5 text-xs cursor-pointer"
+                    @click="router.push({ path: '/standups', query: { action: 'new' } })"
+                  >
+                    <Plus class="h-3 w-3" />
+                    Update Today
+                  </Button>
+                </div>
+              </div>
+            </SpotlightCard>
+
+            <SpotlightCard class="flex-1">
+              <div class="flex h-full flex-col justify-between p-5 space-y-3">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <span class="flex size-8 items-center justify-center rounded-xl border-[1.5px] border-ink bg-pastel-peach shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]">
+                        <Code2 class="h-4 w-4 text-foreground" />
+                      </span>
+                      <h2 class="font-heading text-sm font-bold text-foreground">
+                        Latest Note
+                      </h2>
+                    </div>
+                    <Badge v-if="latestNote" variant="secondary" class="font-mono text-[10px] uppercase">
+                      {{ latestNote.category }}
+                    </Badge>
+                  </div>
+                  <p v-if="latestNote" class="text-sm font-semibold text-foreground truncate">
+                    {{ latestNote.title }}
+                  </p>
+                  <p v-else class="text-sm text-muted-foreground">
+                    Save a bug fix, code snippet, or lesson learned today.
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <RouterLink
+                    :to="latestNote ? { path: '/notes', query: { note: latestNote.id } } : '/notes'"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-foreground hover:underline"
+                  >
+                    Open Notes
+                    <ArrowRight class="h-3.5 w-3.5" />
+                  </RouterLink>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="h-7 px-2.5 text-xs cursor-pointer"
+                    @click="router.push({ path: '/notes', query: { action: 'new' } })"
+                  >
+                    <Plus class="h-3 w-3" />
+                    New Note
+                  </Button>
+                </div>
+              </div>
+            </SpotlightCard>
+          </div>
+        </section>
+      </BlurFade>
+
+      <BlurFade :delay="0.07">
         <WeeklyVelocityChart :points="weeklyVelocity" />
       </BlurFade>
 
-      <BlurFade :delay="0.11">
+      <BlurFade :delay="0.1">
         <ActivityHeatmap
           :logs="logs"
           :standups="standups"
@@ -372,94 +703,6 @@ onMounted(() => {
           :timezone="timezone"
           @save-excluded-day="handleSaveExcludedDay"
         />
-      </BlurFade>
-
-      <BlurFade :delay="0.13">
-        <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <SpotlightCard>
-            <div class="flex h-full flex-col justify-between p-5 space-y-4">
-              <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                  <h2 class="font-heading text-sm font-semibold flex items-center gap-2">
-                    <CheckSquare class="h-4 w-4 text-muted-foreground" />
-                    Latest Standup
-                  </h2>
-                  <span v-if="latestStandup" class="font-mono text-xs text-muted-foreground">
-                    {{ latestStandup.entry_date }}
-                  </span>
-                </div>
-                <p v-if="latestStandup" class="text-sm text-muted-foreground line-clamp-3">
-                  <strong class="text-foreground">Today:</strong> {{ latestStandup.today || '—' }}
-                </p>
-                <p v-else class="text-sm text-muted-foreground">
-                  No standups yet. Write down what you worked on and your plan for today.
-                </p>
-              </div>
-
-              <div class="flex items-center justify-between gap-2 pt-1">
-                <RouterLink
-                  to="/standups"
-                  class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
-                >
-                  Open Standups
-                  <ArrowRight class="h-3.5 w-3.5" />
-                </RouterLink>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  class="h-7 px-2.5 text-xs cursor-pointer"
-                  @click="router.push('/standups')"
-                >
-                  <Plus class="h-3 w-3" />
-                  Update Today
-                </Button>
-              </div>
-            </div>
-          </SpotlightCard>
-
-          <SpotlightCard>
-            <div class="flex h-full flex-col justify-between p-5 space-y-4">
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <h2 class="font-heading text-sm font-semibold flex items-center gap-2">
-                    <Code2 class="h-4 w-4 text-muted-foreground" />
-                    Latest Note
-                  </h2>
-                  <Badge v-if="latestNote" variant="secondary" class="font-mono text-[11px] uppercase">
-                    {{ latestNote.category }}
-                  </Badge>
-                </div>
-                <p v-if="latestNote" class="text-sm font-medium text-foreground truncate">
-                  {{ latestNote.title }}
-                </p>
-                <p v-else class="text-sm text-muted-foreground">
-                  Save a bug fix, code snippet, or something new you learned today.
-                </p>
-              </div>
-
-              <div class="flex items-center justify-between gap-2 pt-1">
-                <RouterLink
-                  :to="latestNote ? { path: '/notes', query: { note: latestNote.id } } : '/notes'"
-                  class="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
-                >
-                  Open Notes
-                  <ArrowRight class="h-3.5 w-3.5" />
-                </RouterLink>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  class="h-7 px-2.5 text-xs cursor-pointer"
-                  @click="router.push('/notes')"
-                >
-                  <Plus class="h-3 w-3" />
-                  New Note
-                </Button>
-              </div>
-            </div>
-          </SpotlightCard>
-        </section>
       </BlurFade>
     </template>
   </div>
