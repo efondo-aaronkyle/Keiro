@@ -10,14 +10,14 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['keiro-icon.svg'],
+      includeAssets: ['keiro-icon.svg', 'keiro-hero-banner.jpg'],
       manifest: {
         name: 'Keiro — Internship & Developer Companion',
         short_name: 'Keiro',
         description:
           'Offline-first OJT hours tracker, daily standup log, and developer bug/TIL journal.',
-        theme_color: '#0a0a0b',
-        background_color: '#0a0a0b',
+        theme_color: '#f6f1e4',
+        background_color: '#f6f1e4',
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',
@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,jpg,woff2}'],
         cleanupOutdatedCaches: true,
       },
     }),

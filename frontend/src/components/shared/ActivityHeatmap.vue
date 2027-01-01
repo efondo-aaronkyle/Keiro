@@ -194,14 +194,14 @@ const selectedDayNotes = computed<LocalTimeLog[]>(() =>
 
 function levelCellClass(level: HeatmapLevel, isFuture: boolean, isExcluded = false): string {
   if (isFuture) {
-    return 'bg-secondary/35 border border-border/25 opacity-30'
+    return 'bg-muted/40 border border-border/40 opacity-35'
   }
-  if (level === 4) return 'bg-foreground border border-foreground'
-  if (level === 3) return 'bg-foreground/70 border border-foreground/70'
-  if (level === 2) return 'bg-foreground/45 border border-foreground/40'
-  if (level === 1) return 'bg-foreground/20 border border-foreground/20'
-  if (isExcluded) return 'bg-accent/70 border border-dashed border-foreground/55'
-  return 'bg-secondary/80 border border-border/70'
+  if (level === 4) return 'bg-pastel-mint border border-ink'
+  if (level === 3) return 'bg-pastel-mint/75 border border-ink/70'
+  if (level === 2) return 'bg-pastel-yellow border border-ink/55'
+  if (level === 1) return 'bg-pastel-yellow/55 border border-ink/35'
+  if (isExcluded) return 'bg-pastel-lavender/75 border border-dashed border-ink/70'
+  return 'bg-muted/75 border border-border'
 }
 
 function handleSelectDay(day: HeatmapDayCell): void {
@@ -455,7 +455,7 @@ const legendLevels: HeatmapLevel[] = [0, 1, 2, 3, 4]
           <div class="flex items-center gap-3">
             <span class="inline-flex items-center gap-1.5">
               <span
-                class="inline-block h-3 w-3 rounded-[3px] bg-accent/70 border border-dashed border-foreground/55"
+                class="inline-block h-3 w-3 rounded-[3px] bg-pastel-lavender/75 border border-dashed border-ink/70"
                 aria-hidden="true"
               />
               <span>Day Off</span>

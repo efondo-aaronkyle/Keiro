@@ -14,14 +14,14 @@ function applyThemeToDocument(preference: ThemePreference): void {
 
   const themeMeta = document.querySelector('meta[name="theme-color"]')
   if (themeMeta) {
-    themeMeta.setAttribute('content', isDark ? '#0a0a0b' : '#fafafa')
+    themeMeta.setAttribute('content', isDark ? '#171513' : '#f6f1e4')
   }
 }
 
 export const useThemeStore = defineStore('theme', () => {
   const saved = localStorage.getItem(STORAGE_KEY)
   const initial: ThemePreference =
-    saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark'
+    saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
 
   const preference = ref<ThemePreference>(initial)
 

@@ -39,7 +39,7 @@ const resolvedKbds = computed<string[]>(() => {
     :title="collapsed ? `${label} (${resolvedKbds.join('+')})` : undefined"
     :class="
       cn(
-        'group inline-flex items-center rounded-lg border border-border bg-card text-xs text-muted-foreground transition-colors duration-150 hover:border-foreground/30 hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
+        'group inline-flex items-center rounded-xl border-[1.5px] border-ink/80 bg-card text-xs text-muted-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] transition-all duration-150 hover:border-ink hover:text-foreground active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
         collapsed ? 'h-9 w-9 justify-center p-0' : 'h-9 w-full justify-between gap-2 px-3',
         props.class,
       )

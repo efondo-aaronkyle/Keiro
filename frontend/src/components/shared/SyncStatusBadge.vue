@@ -194,11 +194,11 @@ onUnmounted(() => {
     <PopoverTrigger as-child>
       <button
         type="button"
-        class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer tabular-nums active:scale-[0.98]"
+        class="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-ink px-3 py-1.5 text-xs font-semibold shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] transition-all duration-150 cursor-pointer tabular-nums active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
         :class="
           open
-            ? 'border-foreground/30 bg-accent/70 text-foreground'
-            : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-card text-foreground hover:bg-muted/70'
         "
         :title="syncStore.lastError ?? 'View sync status and offline queue'"
       >
