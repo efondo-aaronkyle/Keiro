@@ -1,79 +1,95 @@
 @import "tailwindcss";
 
-/* Keiro Design Tokens — Monochrome Developer Minimalist (Dark Default + Light Mode) */
+/* Keiro Design Tokens — Warm Paper & Pastel Neo-Brutalist Studio (Light Default + Cozy Dark Mode) */
 :root,
+.light {
+  color-scheme: light;
+  --background: #f6f1e4;
+  --foreground: #1c1a17;
+  --card: #ffffff;
+  --card-foreground: #1c1a17;
+  --popover: #ffffff;
+  --popover-foreground: #1c1a17;
+  --primary: #f6de72;
+  --primary-foreground: #1c1a17;
+  --secondary: #f1ead8;
+  --secondary-foreground: #1c1a17;
+  --muted: #efe8d6;
+  --muted-foreground: #5c5449;
+  --accent: #f6de72;
+  --accent-foreground: #1c1a17;
+  --destructive: #d9414a;
+  --destructive-foreground: #ffffff;
+  --border: #dfd6c3;
+  --border-hover: #c9bda5;
+  --input: #1f1d1a;
+  --ring: #1f1d1a;
+  --ink: #1f1d1a;
+  --shadow-ink: #1f1d1a;
+  --status-synced: #16a34a;
+  --status-pending: #d97706;
+  --status-error: #dc2626;
+  --sidebar: #fbf8f0;
+  --sidebar-foreground: #1c1a17;
+  --sidebar-primary: #f6de72;
+  --sidebar-primary-foreground: #1c1a17;
+  --sidebar-accent: #f6de72;
+  --sidebar-accent-foreground: #1c1a17;
+  --sidebar-border: #dfd6c3;
+  --sidebar-ring: #1f1d1a;
+  --dot-pattern: rgba(28, 26, 23, 0.065);
+  --pastel-yellow: #f6de72;
+  --pastel-mint: #9fdcc4;
+  --pastel-lavender: #d7caf7;
+  --pastel-peach: #fbd0b2;
+  --pastel-pink: #f6c4d1;
+  --pastel-sky: #bedff7;
+  --radius: 0.75rem;
+}
+
 .dark {
   color-scheme: dark;
-  --background: #0a0a0b;
-  --foreground: #f4f4f5;
-  --card: #111113;
-  --card-foreground: #f4f4f5;
-  --popover: #111113;
-  --popover-foreground: #f4f4f5;
-  --primary: #f4f4f5;
-  --primary-foreground: #0a0a0b;
-  --secondary: #18181b;
-  --secondary-foreground: #f4f4f5;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #1c1c20;
-  --accent-foreground: #f4f4f5;
-  --destructive: #ef4444;
-  --destructive-foreground: #fafafa;
-  --border: #222226;
-  --border-hover: #323238;
-  --input: #222226;
-  --ring: #f4f4f5;
+  --background: #171513;
+  --foreground: #f5f0e4;
+  --card: #211e1b;
+  --card-foreground: #f5f0e4;
+  --popover: #24201c;
+  --popover-foreground: #f5f0e4;
+  --primary: #f2d562;
+  --primary-foreground: #1c1a17;
+  --secondary: #2c2723;
+  --secondary-foreground: #f5f0e4;
+  --muted: #2a2621;
+  --muted-foreground: #b4aa9c;
+  --accent: #332e28;
+  --accent-foreground: #f5f0e4;
+  --destructive: #ef535b;
+  --destructive-foreground: #ffffff;
+  --border: #36302a;
+  --border-hover: #4b443b;
+  --input: #4b443b;
+  --ring: #f2d562;
+  --ink: #4b443b;
+  --shadow-ink: #090807;
   --status-synced: #22c55e;
   --status-pending: #f59e0b;
   --status-error: #ef4444;
-  --sidebar: #141417;
-  --sidebar-foreground: #f4f4f5;
-  --sidebar-primary: #f4f4f5;
-  --sidebar-primary-foreground: #0a0a0b;
-  --sidebar-accent: #1f1f24;
-  --sidebar-accent-foreground: #f4f4f5;
-  --sidebar-border: #27272c;
-  --sidebar-ring: #f4f4f5;
-  --dot-pattern: rgba(244, 244, 245, 0.06);
-  --radius: 0.625rem;
-}
-
-.light {
-  color-scheme: light;
-  --background: #fafafa;
-  --foreground: #09090b;
-  --card: #ffffff;
-  --card-foreground: #09090b;
-  --popover: #ffffff;
-  --popover-foreground: #09090b;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #09090b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #09090b;
-  --destructive: #b91c1c;
-  --destructive-foreground: #fafafa;
-  --border: #e4e4e7;
-  --border-hover: #d4d4d8;
-  --input: #e4e4e7;
-  --ring: #18181b;
-  --status-synced: #15803d;
-  --status-pending: #b45309;
-  --status-error: #b91c1c;
-  --sidebar: #f4f4f5;
-  --sidebar-foreground: #09090b;
-  --sidebar-primary: #18181b;
-  --sidebar-primary-foreground: #fafafa;
-  --sidebar-accent: #e4e4e7;
-  --sidebar-accent-foreground: #09090b;
-  --sidebar-border: #e4e4e7;
-  --sidebar-ring: #18181b;
-  --dot-pattern: rgba(9, 9, 11, 0.07);
-  --radius: 0.625rem;
+  --sidebar: #1c1916;
+  --sidebar-foreground: #f5f0e4;
+  --sidebar-primary: #f2d562;
+  --sidebar-primary-foreground: #1c1a17;
+  --sidebar-accent: #f2d562;
+  --sidebar-accent-foreground: #1c1a17;
+  --sidebar-border: #36302a;
+  --sidebar-ring: #f2d562;
+  --dot-pattern: rgba(245, 240, 228, 0.055);
+  --pastel-yellow: #4b411f;
+  --pastel-mint: #1f3c32;
+  --pastel-lavender: #322a47;
+  --pastel-peach: #442f21;
+  --pastel-pink: #442630;
+  --pastel-sky: #1e3345;
+  --radius: 0.75rem;
 }
 
 @theme inline {
@@ -96,6 +112,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ink: var(--ink);
   --color-status-synced: var(--status-synced);
   --color-status-pending: var(--status-pending);
   --color-status-error: var(--status-error);
@@ -107,6 +124,12 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-pastel-yellow: var(--pastel-yellow);
+  --color-pastel-mint: var(--pastel-mint);
+  --color-pastel-lavender: var(--pastel-lavender);
+  --color-pastel-peach: var(--pastel-peach);
+  --color-pastel-pink: var(--pastel-pink);
+  --color-pastel-sky: var(--pastel-sky);
 
   --font-heading: "Sora Variable", Sora, Arial, sans-serif;
   --font-sans: "Inter Variable", Inter, Arial, sans-serif;
@@ -133,7 +156,7 @@
 
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   :focus-visible:not([data-slot="input"]):not([data-slot="textarea"]):not([data-slot="select-trigger"]) {
@@ -141,7 +164,7 @@
     outline-offset: 2px;
   }
 
-  /* Sleek monochrome scrollbars matching shadcn-vue ScrollArea for root viewport & textareas */
+  /* Sleek warm scrollbars matching shadcn-vue ScrollArea */
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--border-hover) transparent;
@@ -166,6 +189,30 @@
   }
 }
 
+/* Neo-Brutalist Studio Elevation & Tactile Press Utilities */
+.keiro-brutal-card {
+  border: 1.5px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0 0 var(--shadow-ink);
+}
+
+.keiro-brutal-sm {
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 0 var(--shadow-ink);
+}
+
+.keiro-brutal-tile {
+  border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 0 var(--shadow-ink);
+}
+
+/* Upgrade standard section cards across inner pages into crisp Neo-Brutalist surfaces automatically */
+main section.rounded-xl.border.bg-card,
+main article.rounded-xl.border.bg-card {
+  border-width: 1.5px;
+  border-color: var(--ink);
+  box-shadow: 2.5px 2.5px 0 0 var(--shadow-ink);
+}
+
 .keiro-dot-grid {
   background-image: radial-gradient(var(--dot-pattern) 1px, transparent 1px);
   background-size: 20px 20px;
@@ -188,7 +235,7 @@
 
 .keiro-interactive-dots {
   background-image: radial-gradient(
-    color-mix(in srgb, var(--foreground) 24%, transparent) 1.25px,
+    color-mix(in srgb, var(--foreground) 18%, transparent) 1.25px,
     transparent 1.25px
   );
   background-size: 20px 20px;
@@ -213,7 +260,7 @@
   transform: translateY(-2px);
 }
 
-/* Smooth Reka UI / shadcn-vue enter & exit animations for Dialog, Popover, Select, Sheet, Tooltip */
+/* Smooth Reka UI / shadcn-vue enter & exit animations */
 @keyframes keiroFadeIn {
   from {
     opacity: 0;
