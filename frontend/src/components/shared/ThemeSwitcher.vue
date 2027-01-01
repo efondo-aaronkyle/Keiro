@@ -15,7 +15,7 @@ const options: Array<{ value: ThemePreference; label: string }> = [
   <div
     role="group"
     aria-label="Theme preference"
-    class="inline-flex items-center gap-0.5 rounded-full border border-border bg-card p-1"
+    class="inline-flex items-center gap-0.5 rounded-full border-[1.5px] border-ink bg-card p-1 shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
   >
     <button
       v-for="option in options"
@@ -24,10 +24,10 @@ const options: Array<{ value: ThemePreference; label: string }> = [
       :aria-label="option.label"
       :aria-pressed="themeStore.preference === option.value"
       :title="option.label"
-      class="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors duration-150 cursor-pointer"
+      class="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors duration-150 cursor-pointer"
       :class="
         themeStore.preference === option.value
-          ? 'bg-accent text-foreground'
+          ? 'border border-ink bg-primary text-primary-foreground'
           : 'text-muted-foreground hover:text-foreground'
       "
       @click="themeStore.setTheme(option.value)"

@@ -34,7 +34,7 @@ function handleMouseMove(event: MouseEvent): void {
     ref="containerRef"
     :class="
       cn(
-        'relative overflow-hidden rounded-xl border border-border bg-card transition-colors duration-150 hover:border-foreground/25',
+        'relative overflow-hidden rounded-2xl border-[1.5px] border-ink bg-card shadow-[2.5px_2.5px_0_0_var(--shadow-ink)] transition-shadow duration-150',
         props.class,
       )
     "

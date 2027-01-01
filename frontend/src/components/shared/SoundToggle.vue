@@ -27,12 +27,12 @@ const label = computed<string>(() =>
     :aria-label="label"
     :aria-pressed="soundStore.enabled"
     :title="label"
-    class="inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors duration-150 cursor-pointer active:scale-[0.95]"
+    class="inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink bg-card shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] transition-all duration-150 cursor-pointer active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
     :class="[
       compact ? 'h-8 w-8' : 'h-10 w-10',
       soundStore.enabled
-        ? 'text-foreground hover:border-foreground/30 hover:bg-accent/60'
-        : 'text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+        ? 'text-foreground hover:bg-muted/80'
+        : 'text-muted-foreground hover:text-foreground',
     ]"
     @click="soundStore.toggle()"
   >

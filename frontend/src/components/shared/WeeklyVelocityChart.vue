@@ -42,7 +42,7 @@ function targetPercent(minutes: number): number {
 </script>
 
 <template>
-  <section class="rounded-xl border border-border bg-card p-5 space-y-4">
+  <section class="rounded-2xl border-[1.5px] border-ink bg-card p-5 shadow-[2.5px_2.5px_0_0_var(--shadow-ink)] space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h2 class="font-heading text-sm font-semibold">Hours Logged (Last 7 Days)</h2>
@@ -127,12 +127,11 @@ function targetPercent(minutes: number): number {
                 :initial="{ scaleY: 0, opacity: 0.4 }"
                 :animate="{ scaleY: 1, opacity: 1 }"
                 :transition="{ duration: 0.24, delay: index * 0.03, ease: 'easeOut' }"
-                class="w-full max-w-[36px] origin-bottom rounded-t-md transition-opacity duration-150"
-                :class="
-                  hoveredIndex !== null && hoveredIndex !== index
-                    ? 'bg-foreground/45'
-                    : 'bg-foreground'
-                "
+                class="w-full max-w-[36px] origin-bottom rounded-t-lg border-[1.5px] border-b-0 border-ink transition-all duration-150"
+                :class="[
+                  point.minutes >= targetMinutes ? 'bg-pastel-mint' : 'bg-pastel-yellow',
+                  hoveredIndex !== null && hoveredIndex !== index ? 'opacity-50' : 'opacity-100',
+                ]"
                 :style="{ height: `${barHeightPercent(point.minutes)}%` }"
               />
               <div
