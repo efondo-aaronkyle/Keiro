@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import BlurFade from '@/components/motion/BlurFade.vue'
 import BlurText from '@/components/motion/BlurText.vue'
 import DotGridBackdrop from '@/components/motion/DotGridBackdrop.vue'
+import KeiroLogo from '@/components/shared/KeiroLogo.vue'
 import SoundToggle from '@/components/shared/SoundToggle.vue'
 import ThemeSwitcher from '@/components/shared/ThemeSwitcher.vue'
 import { Button } from '@/components/ui/button'
@@ -50,11 +51,7 @@ async function handleSubmit(): Promise<void> {
 
     <header class="relative z-10 mx-auto flex w-full max-w-md items-center justify-between px-4 pt-6">
       <div class="flex items-center gap-2.5">
-        <div
-          class="flex h-9 w-9 items-center justify-center rounded-xl border-[1.5px] border-ink bg-primary text-primary-foreground font-heading text-base font-extrabold shadow-[2px_2px_0_0_var(--shadow-ink)]"
-        >
-          K
-        </div>
+        <KeiroLogo size="md" />
         <span class="font-heading text-base font-extrabold tracking-tight">KEIRO</span>
       </div>
       <div class="flex items-center gap-2">
