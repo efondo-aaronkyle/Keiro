@@ -214,25 +214,12 @@ onMounted(() => {
 
 <template>
   <div class="space-y-5">
-    <!-- Illustrated Warm Studio Hero Greeting Banner -->
+    <!-- Clean Studio Hero Greeting Card -->
     <header
-      class="relative overflow-hidden rounded-2xl border-[1.5px] border-ink bg-card shadow-[3px_3px_0_0_var(--shadow-ink)]"
+      class="rounded-2xl border-[1.5px] border-ink bg-card p-5 shadow-[3px_3px_0_0_var(--shadow-ink)] sm:p-6"
     >
-      <!-- Offline-Precached Cozy Illustrated Studio Artwork -->
-      <img
-        src="/keiro-hero-banner.jpg"
-        alt=""
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-95 dark:opacity-35 select-none"
-      />
-      <!-- Soft Warm Paper Fade Scrim for Guaranteed Contrast -->
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 bg-gradient-to-r from-card via-card/90 via-45% to-card/10 dark:from-card dark:via-card/92 dark:to-card/45"
-      />
-
-      <div class="relative z-10 flex flex-col justify-between gap-4 p-5 sm:p-6 md:min-h-[156px]">
-        <div class="space-y-1.5 max-w-xl">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="space-y-1.5">
           <p class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground">
             <Sun class="h-3.5 w-3.5 text-foreground/80" />
             <span>{{ bannerDateLabel }}</span>
@@ -242,7 +229,7 @@ onMounted(() => {
           </h1>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
           <Button
             v-if="!timerStore.isClockedIn"
             type="button"

@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['keiro-icon.svg', 'keiro-hero-banner.jpg'],
+      includeAssets: ['keiro-icon.svg'],
       manifest: {
         name: 'Keiro — Internship & Developer Companion',
         short_name: 'Keiro',
@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,jpg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         cleanupOutdatedCaches: true,
       },
     }),
