@@ -44,7 +44,7 @@
   --pastel-peach: #fbd0b2;
   --pastel-pink: #f6c4d1;
   --pastel-sky: #bedff7;
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 }
 
 .dark {
@@ -89,7 +89,7 @@
   --pastel-peach: #442f21;
   --pastel-pink: #442630;
   --pastel-sky: #1e3345;
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 }
 
 @theme inline {

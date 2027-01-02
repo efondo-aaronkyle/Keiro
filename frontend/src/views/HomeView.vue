@@ -534,7 +534,7 @@ onMounted(() => {
                 >
                   <div class="flex min-w-0 items-center gap-3">
                     <span
-                      class="flex size-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-ink shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
+                      class="flex size-9 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-ink shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
                       :class="
                         idx % 4 === 0
                           ? 'bg-pastel-lavender'
@@ -586,7 +586,7 @@ onMounted(() => {
                 <div class="space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5">
-                      <span class="flex size-8 items-center justify-center rounded-xl border-[1.5px] border-ink bg-pastel-mint shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]">
+                      <span class="flex size-8 items-center justify-center rounded-lg border-[1.5px] border-ink bg-pastel-mint shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]">
                         <CheckSquare class="h-4 w-4 text-foreground" />
                       </span>
                       <h2 class="font-heading text-sm font-bold text-foreground">
@@ -632,7 +632,7 @@ onMounted(() => {
                 <div class="space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5">
-                      <span class="flex size-8 items-center justify-center rounded-xl border-[1.5px] border-ink bg-pastel-peach shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]">
+                      <span class="flex size-8 items-center justify-center rounded-lg border-[1.5px] border-ink bg-pastel-peach shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]">
                         <Code2 class="h-4 w-4 text-foreground" />
                       </span>
                       <h2 class="font-heading text-sm font-bold text-foreground">

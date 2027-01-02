@@ -194,7 +194,7 @@ onUnmounted(() => {
     <PopoverTrigger as-child>
       <button
         type="button"
-        class="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-ink px-3 py-1.5 text-xs font-semibold shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] transition-all duration-150 cursor-pointer tabular-nums active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+        class="inline-flex items-center gap-2 rounded-lg border-[1.5px] border-ink px-3 py-1.5 text-xs font-semibold shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] transition-all duration-150 cursor-pointer tabular-nums active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
         :class="
           open
             ? 'bg-primary text-primary-foreground'

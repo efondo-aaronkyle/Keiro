@@ -24,6 +24,7 @@ import { useRoute, useRouter } from 'vue-router'
 import DotGridBackdrop from '@/components/motion/DotGridBackdrop.vue'
 import CommandPalette from '@/components/shared/CommandPalette.vue'
 import ContentSearchButton from '@/components/shared/ContentSearchButton.vue'
+import KeiroLogo from '@/components/shared/KeiroLogo.vue'
 import SoundToggle from '@/components/shared/SoundToggle.vue'
 import SyncStatusBadge from '@/components/shared/SyncStatusBadge.vue'
 import ThemeSwitcher from '@/components/shared/ThemeSwitcher.vue'
@@ -160,11 +161,7 @@ onUnmounted(() => {
               class="hover:bg-transparent group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
             >
               <RouterLink to="/" class="flex items-center gap-2.5">
-                <div
-                  class="flex size-9 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-ink bg-primary text-primary-foreground font-heading text-base font-extrabold shadow-[2px_2px_0_0_var(--shadow-ink)]"
-                >
-                  K
-                </div>
+                <KeiroLogo size="md" />
                 <div class="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span class="truncate font-heading text-base font-extrabold tracking-tight text-foreground">
                     KEIRO
@@ -309,7 +306,7 @@ onUnmounted(() => {
         <div class="flex items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:hidden">
           <div class="flex min-w-0 items-center gap-2.5">
             <div
-              class="flex size-8 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-ink bg-pastel-lavender font-heading text-xs font-bold text-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
+              class="flex size-8 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-ink bg-pastel-lavender font-heading text-xs font-bold text-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
             >
               {{ userInitial }}
             </div>
@@ -368,7 +365,7 @@ onUnmounted(() => {
 
           <div class="flex min-w-0 items-center gap-2">
             <span
-              class="flex size-7 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-ink bg-pastel-lavender text-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
+              class="flex size-7 shrink-0 items-center justify-center rounded-md border-[1.5px] border-ink bg-pastel-lavender text-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)]"
             >
               <component :is="activeNavItem.icon" class="size-3.5" />
             </span>
@@ -398,7 +395,7 @@ onUnmounted(() => {
           <RouterLink
             v-if="timerStore.isClockedIn"
             to="/dtr"
-            class="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-ink px-2.5 py-1.5 font-mono text-xs font-semibold text-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] tabular-nums transition-colors duration-150"
+            class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-ink px-2.5 py-1.5 font-mono text-xs font-semibold text-foreground shadow-[1.5px_1.5px_0_0_var(--shadow-ink)] tabular-nums transition-colors duration-150"
             :class="timerStore.isOnBreak ? 'bg-pastel-peach' : 'bg-pastel-mint'"
             :title="timerStore.isOnBreak ? 'Currently on break — open Daily Time Record' : 'Shift in progress — open Daily Time Record'"
           >
